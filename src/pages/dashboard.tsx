@@ -9,7 +9,6 @@ import { Badge, Card, Empty, PageHeader, RLink, Tabs } from '../ui/ui'
 import { cname, pname, sname } from './common'
 import { PartySummary, payables, receivables } from './finance'
 import { orderTags } from './sales'
-import { pendingEnquiries } from './compare'
 
 function List({ rows, empty }: { rows: { key: string; to: string; title: ReactNode; sub: ReactNode; right?: ReactNode }[]; empty: string }) {
   return rows.length ? <ul className="list">{rows.map((r) => <li key={r.key}><div><RLink to={r.to}>{r.title}</RLink><small>{r.sub}</small></div><div className="right">{r.right}</div></li>)}</ul> : <Empty text={empty} />
@@ -49,22 +48,19 @@ export function Dashboard() {
   const awaiting = db.purchaseOrders.filter((p) => ['Draft', 'Issued', 'Partially Received'].includes(poStatus(db, p))).sort((a, b) => a.expectedDate.localeCompare(b.expectedDate))
   const toReceive = awaiting.filter((p) => poStatus(db, p) !== 'Draft')
   const jobs = db.jobWorks.filter((j) => j.status !== 'Material Received')
-  const unanswered = pendingEnquiries(db)
   const readyLines = db.orders.filter((o) => o.approved && !o.cancelled).flatMap((o) => orderProgress(db, o)).filter((p) => p.pending > 0 && stockAt(db, p.item.productId) >= p.pending)
   const followKey = can('followups') ? 'followups' : 'payment-followups'
 
   const funnel: [string, number, string][] = [
-    ['Inquiries', db.inquiries.length, '/inquiries'],
-    ['Quoted', db.inquiries.filter((i) => db.quotations.some((q) => q.inquiryId === i.id && q.status !== 'Draft')).length, '/quotations'],
-    ['Accepted', db.inquiries.filter((i) => db.quotations.some((q) => q.inquiryId === i.id && q.status === 'Accepted')).length, '/quotations?status=Accepted'],
-    ['Ordered', db.inquiries.filter((i) => db.orders.some((o) => o.inquiryId === i.id && !o.cancelled)).length, '/orders'],
+    ['Quoted', db.quotations.filter((q) => q.status !== 'Draft' && q.status !== 'Superseded').length, '/quotations'],
+    ['Accepted', db.quotations.filter((q) => q.status === 'Accepted').length, '/quotations?status=Accepted'],
+    ['Ordered', db.quotations.filter((q) => db.orders.some((o) => o.quotationId === q.id && !o.cancelled)).length, '/orders'],
   ]
-  const actions: [string, string, string][] = [['inquiries', '/inquiries/new', 'New inquiry'], ['quotations', '/quotations/new', 'Quotation'], ['purchase-orders', '/purchase-orders/new', 'Purchase order'], ['receipts', '/receipts?new=1', 'Customer payment']]
+  const actions: [string, string, string][] = [['quotations', '/quotations/new', 'New quotation'], ['purchase-orders', '/purchase-orders/new', 'Purchase order'], ['receipts', '/receipts?new=1', 'Customer payment']]
 
   const pending: { key: string; show: boolean; count: number; text: string; to: string }[] = [
     { key: 'approve', show: can('orders'), count: orders.filter((x) => x.status === 'Pending Approval').length, text: 'Sales orders awaiting approval', to: '/orders?status=Pending+Approval' },
     { key: 'submit', show: can('quotations'), count: db.quotations.filter((q) => q.status === 'Draft').length, text: 'Draft quotations to submit', to: '/quotations?status=Draft' },
-    { key: 'replies', show: can('supplier-quotes'), count: unanswered.length, text: 'Supplier replies awaited', to: '/supplier-quotes?pending=1' },
     { key: 'prs', show: can('requisitions'), count: openPrs.length, text: 'Requisitions not yet ordered', to: '/requisitions?status=Open' },
     { key: 'late', show: can('purchase-orders'), count: toReceive.filter((p) => p.expectedDate < t).length, text: 'Late supplier deliveries', to: '/purchase-orders?delivery=Supplier+overdue' },
     { key: 'jobs', show: can('jobwork'), count: jobs.length, text: 'Job works in progress', to: '/jobwork' },
@@ -86,13 +82,11 @@ export function Dashboard() {
         { key: 'today', label: 'Overview', content: () => <>
           <div className="metric-groups">
             <Group title="Sales" icon={<TrendingUp size={15} />} metrics={[
-              { label: 'New inquiries', value: db.inquiries.filter((i) => i.status === 'New').length, to: '/inquiries?status=New', key: 'inquiries' },
               { label: 'Pending quotations', value: openQuotes.length, to: '/quotations?stage=Open', key: 'quotations' },
               { label: 'Confirmed orders', value: tagged('Confirmed').length, to: '/orders?stage=Confirmed', key: 'orders' },
               { label: 'Total sales', value: inrShort(sum(invoices, (i) => invoiceInfo(db, i).total)), to: '/invoices', key: 'receivables' },
             ]} />
             <Group title="Procurement" icon={<ShoppingBag size={15} />} metrics={[
-              { label: 'Pending supplier quotations', value: unanswered.length, to: '/supplier-quotes?pending=1', key: 'supplier-quotes' },
               { label: 'Purchase orders', value: db.purchaseOrders.filter((p) => p.status !== 'Cancelled').length, to: '/purchase-orders', key: 'purchase-orders' },
               { label: 'Orders awaiting material', value: tagged('In procurement').length, to: '/orders?stage=In+procurement', key: 'orders' },
               { label: 'Pending receipts', value: toReceive.length, to: '/purchase-orders?delivery=Pending+receipt', key: 'purchase-orders' },
@@ -124,8 +118,8 @@ export function Dashboard() {
             <Card title="Pending activities" flush>
               <List empty="Nothing needs attention." rows={pending.map((p) => ({ key: p.key, to: p.to, title: p.text, sub: '', right: <b>{p.count}</b> }))} />
             </Card>
-            {can('inquiries') && <Card title="Recent inquiries" flush action={<RLink to="/inquiries">All</RLink>}>
-              <List empty="No inquiries yet." rows={[...db.inquiries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((i) => ({ key: i.id, to: `/inquiries/${i.id}`, title: cname(db, i.customerId), sub: `${i.code} · ${fmtDate(i.date)} · ${i.items.length} product(s)`, right: <Badge status={i.status} /> }))} />
+            {can('quotations') && <Card title="Recent quotations" flush action={<RLink to="/quotations">All</RLink>}>
+              <List empty="No quotations yet." rows={[...db.quotations].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((q) => ({ key: q.id, to: `/quotations/${q.id}`, title: cname(db, q.customerId), sub: `${q.code} · ${inr(docTotals(q).grand)}`, right: <Badge status={q.status} /> }))} />
             </Card>}
             {can('orders') && <Card title="Recent orders" flush action={<RLink to="/orders">All</RLink>}>
               <List empty="No orders yet." rows={[...orders].sort((a, b) => b.o.date.localeCompare(a.o.date)).slice(0, 5).map(({ o, status }) => ({ key: o.id, to: `/orders/${o.id}`, title: cname(db, o.customerId), sub: `${o.code} · ${inr(docTotals(o).grand)}`, right: <Badge status={status} /> }))} />
@@ -145,7 +139,7 @@ export function Dashboard() {
         { key: 'insights', label: 'Business insights', content: () => <>
           {money && can('reports') && <div className="stats"><Link to="/reports/profitability"><span>Profit (invoiced orders less expenses)</span><b className="good">{inrShort(profit)}</b></Link></div>}
           <div className="grid">
-        {can('quotations') && <Card title="Inquiry to order conversion">
+        {can('quotations') && <Card title="Quotation to order conversion">
           <div className="bars">{funnel.map(([label, n, to]) => <Link key={label} to={to}><div><span>{label}</span><b>{n} · {funnel[0][1] ? Math.round(n / funnel[0][1] * 100) : 0}%</b></div><i style={{ width: `${funnel[0][1] ? n / funnel[0][1] * 100 : 0}%` }} /></Link>)}</div>
         </Card>}
 

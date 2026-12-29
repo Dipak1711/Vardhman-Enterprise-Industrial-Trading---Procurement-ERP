@@ -5,7 +5,7 @@ import { useApp } from './store'
 
 const ROLES: { role: Role; password: string; about: string }[] = [
   { role: 'Owner', password: 'Own@12345', about: 'Full access, including finance and profit' },
-  { role: 'Sales', password: 'Sales@12345', about: 'Leads, inquiries, quotations, orders' },
+  { role: 'Sales', password: 'Sales@12345', about: 'Leads, customers, quotations, orders' },
   { role: 'Purchase', password: 'Pur@12345', about: 'Suppliers, rates, purchasing' },
   { role: 'Accounts', password: 'Acc@12345', about: 'Invoices, payments, financial reports' },
   { role: 'Operations', password: 'Opr@12345', about: 'Stock, job work, dispatch' },
@@ -38,7 +38,7 @@ export function Login() {
           <h1>{db.settings.companyName}</h1>
           <span>SECURE ACCESS</span>
           <hr />
-          <p>Industrial trading &amp; procurement — inquiry to payment</p>
+          <p>Industrial trading &amp; procurement — quotation to payment</p>
         </div>
         <form className="login-form" onSubmit={submit} noValidate>
           <h2>Sign in</h2>

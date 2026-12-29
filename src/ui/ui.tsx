@@ -58,10 +58,11 @@ export function Modal({ title, onClose, children, footer, size = '' }: { title: 
 
 export interface TabDef { key: string; label: string; count?: number; content: () => ReactNode; hidden?: boolean }
 /** The open tab is kept in the address (?tab=) so it survives refresh and can be linked to. */
-export function Tabs({ tabs }: { tabs: TabDef[] }) {
+export function Tabs({ tabs, pick }: { tabs: TabDef[]; pick?: (asked: string | null) => string }) {
   const shown = tabs.filter((t) => !t.hidden)
   const [params, setParams] = useSearchParams()
-  const tab = shown.find((t) => t.key === params.get('tab')) || shown[0]
+  const asked = pick ? pick(params.get('tab')) : params.get('tab')
+  const tab = shown.find((t) => t.key === asked) || shown[0]
   return (
     <>
       <div className="tabs" role="tablist">

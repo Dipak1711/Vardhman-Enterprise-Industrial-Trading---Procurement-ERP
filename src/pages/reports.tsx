@@ -24,10 +24,6 @@ export const REPORTS: Report[] = [
     rows: db.leads.map((l) => ({ id: l.id, code: l.code, date: l.createdAt, company: l.company, source: l.source, person: ename(db, l.salesId), status: l.status, converted: l.customerId || l.status === 'Converted' ? 'Yes' : 'No' })),
     columns: [col('Lead', 'code'), col('Created', 'date', 'date'), col('Company', 'company'), col('Source', 'source'), col('Salesperson', 'person'), col('Status', 'status', 'status'), col('Converted', 'converted')],
     filters: [{ key: 'status', label: 'Status', get: (r) => r.status, options: LEAD_STATUSES }, fil('source', 'Source', 'source'), fil('converted', 'Converted', 'converted')], date: true }) },
-  { key: 'inquiries', title: 'Inquiry Report', about: 'Inquiries by status and customer', build: (db) => ({
-    rows: db.inquiries.map((i) => ({ id: i.id, code: i.code, date: i.date, customer: cname(db, i.customerId), source: i.source, items: i.items.length, person: ename(db, i.salesId), status: i.status })),
-    columns: [col('Inquiry', 'code'), col('Date', 'date', 'date'), col('Customer', 'customer'), col('Source', 'source'), col('Products', 'items', 'number', true), col('Salesperson', 'person'), col('Status', 'status', 'status')],
-    filters: [fil('status', 'Status', 'status'), fil('customer', 'Customer', 'customer')], date: true }) },
   { key: 'quotations', title: 'Quotation Report', about: 'Quoted value and outcome', build: (db) => ({
     rows: db.quotations.map((q) => ({ id: q.id, code: q.code, date: q.date, customer: cname(db, q.customerId), value: docTotals(q).grand, margin: docTotals(q).profit, status: q.status })),
     columns: [col('Quotation', 'code'), col('Date', 'date', 'date'), col('Customer', 'customer'), col('Value', 'value', 'money', true), col('Est. margin', 'margin', 'money', true), col('Status', 'status', 'status')],

@@ -123,10 +123,6 @@ td small { max-width: 420px; }
 .search-box input { padding-left: 31px; }
 .pager { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 .pager div { display: flex; align-items: center; gap: 10px; }
-.compare th, .compare td { padding-left: 8px; padding-right: 8px; }
-.compare th { white-space: normal; vertical-align: bottom; }
-.compare tr.best td.landed { background: var(--green-soft); }
-.compare tr.picked { background: var(--primary-soft); box-shadow: inset 3px 0 var(--primary); }
 .stars { color: var(--amber); white-space: nowrap; }
 
 .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11.5px; font-weight: 600; white-space: nowrap; letter-spacing: normal; }
@@ -172,8 +168,20 @@ legend { padding: 0; margin-bottom: 10px; font-size: 12px; font-weight: 700; tex
 .menu li.none { color: var(--muted); cursor: default; }
 .lines { overflow: visible; margin-bottom: 10px; }
 .lines td { min-width: 76px; }
-.lines td .combo { margin-bottom: 6px; }
 .lines td input.num { min-width: 80px; }
+.offers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.offers li { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+.offers li.on { border-color: var(--primary); background: var(--primary-soft); }
+.offers header { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; } .offers header b { font-size: 14.5px; line-height: 1.35; }
+.offers .rank { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-style: normal; font-weight: 700; font-size: 13px; }
+.offers li.on .rank { background: var(--primary); color: #fff; }
+.offers .tags { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; } .offers em { font-style: normal; }
+.offers .pay b { display: block; font-size: 21px; } .offers .pay span { font-size: 12.5px; color: var(--muted); }
+.offers dl { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
+.offers dl div { display: flex; justify-content: space-between; gap: 8px; } .offers dt { color: var(--muted); } .offers dd { margin: 0; font-weight: 600; text-align: right; }
+.offers .btn { margin-top: auto; justify-content: center; }
+.sell { margin-top: 12px; }
+.ask-price { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 input.qty { max-width: 110px; }
 .multi { border: 1px solid #d3d9e4; border-radius: 8px; padding: 8px; }
 .multi > div { max-height: 190px; overflow-y: auto; margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
@@ -249,9 +257,11 @@ input.qty { max-width: 110px; }
 .pill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
 .pill-bar button:not(.btn) { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: 1px solid #d3d9e4; border-radius: 20px; background: #fff; font-size: 13px; cursor: pointer; }
 .pill-bar button.on:not(.btn) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-.pill-bar svg { color: var(--green); }
 .tab-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
 .embedded .page-head h1 { font-size: 16px; }
+.more { margin-top: 16px; } .more summary, .item-card summary { cursor: pointer; color: var(--primary); }
+.more[open] summary { margin-bottom: 12px; }
+.hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .section-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
 .section-tabs a { padding: 4px 11px; border-radius: 7px; color: #4a5569; font-size: 13px; }
 .section-tabs a:hover { background: #e9edf3; text-decoration: none; }

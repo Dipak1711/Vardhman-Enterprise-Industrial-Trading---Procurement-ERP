@@ -8,10 +8,10 @@ export const productOptions = (db: DB, includeInactive = false) =>
   db.products.filter((p) => includeInactive || p.status === 'Active').map((p) => ({ value: p.id, label: p.name, sub: `${p.code} · ${p.brand} · ${p.partNo} · ${p.model} · ${p.specs}` }))
 export const GST_RATES = [0, 5, 12, 18, 28]
 
-export function LineEditor({ db, lines, onChange, buying, showCost }: { db: DB; lines: Line[]; onChange: (l: Line[]) => void; buying?: boolean; showCost?: boolean }) {
+export function LineEditor({ db, lines, onChange, buying, price, hidePrice }: { db: DB; lines: Line[]; onChange: (l: Line[]) => void; buying?: boolean; price?: (productId: string) => Partial<Line>; hidePrice?: boolean }) {
   const options = productOptions(db)
   const patch = (id: string, p: Partial<Line>) => onChange(lines.map((l) => l.id === id ? { ...l, ...p } : l))
-  const num = (l: Line, k: 'qty' | 'rate' | 'discountPct') => (
+  const num = (l: Line, k: 'qty' | 'rate') => (
     <input type="number" min={0} step="any" className="num" value={l[k] || ''} placeholder="0" onChange={(e) => patch(l.id, { [k]: Number(e.target.value) })} />
   )
   const add = () => onChange([...lines, { id: uid(), productId: '', description: '', unit: 'Nos', qty: 1, rate: 0, discountPct: 0, gstRate: 18, costRate: 0 }])
@@ -19,24 +19,21 @@ export function LineEditor({ db, lines, onChange, buying, showCost }: { db: DB; 
     <>
       <div className="table-scroll lines">
         <table>
-          <thead><tr><th style={{ minWidth: 260 }}>Product</th><th>Qty</th><th>Unit</th><th>Unit rate (₹)</th><th>Disc %</th><th>GST %</th>{showCost && <th className="num">Unit cost</th>}<th className="num">Amount</th><th /></tr></thead>
+          <thead><tr><th style={{ minWidth: 260 }}>Product</th><th>Qty</th><th>Unit</th>{!hidePrice && <><th>Unit rate (₹)</th><th className="num">Amount</th></>}<th /></tr></thead>
           <tbody>
             {lines.map((l) => (
               <tr key={l.id}>
                 <td>
                   <SearchSelect value={l.productId} options={options} placeholder="Search product…" onChange={(v) => {
                     const p = db.products.find((x) => x.id === v)!
-                    patch(l.id, { productId: v, description: `${p.name} — ${p.specs}`, unit: p.unit, gstRate: p.gstRate })
+                    patch(l.id, { productId: v, description: `${p.name} — ${p.specs}`, unit: p.unit, gstRate: p.gstRate, ...price?.(v) })
                   }} />
-                  <input value={l.description} placeholder="Description / specification" onChange={(e) => patch(l.id, { description: e.target.value })} />
+                  {/* A product never bought or quoted has no price to fill in, so ask for it here. */}
+                  {hidePrice && l.productId && !price?.(l.productId).rate && <label className="ask-price">Price for 1 {l.unit} (₹){num(l, 'rate')}</label>}
                 </td>
                 <td>{num(l, 'qty')}</td>
                 <td>{l.unit}</td>
-                <td>{num(l, 'rate')}</td>
-                <td>{num(l, 'discountPct')}</td>
-                <td><select value={l.gstRate} onChange={(e) => patch(l.id, { gstRate: Number(e.target.value) })}>{GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}</select></td>
-                {showCost && <td className="num">{l.costRate ? inr(l.costRate) : '—'}</td>}
-                <td className="num">{inr(lineAmounts(l).taxable)}</td>
+                {!hidePrice && <><td>{num(l, 'rate')}</td><td className="num">{inr(lineAmounts(l).taxable)}</td></>}
                 <td><button type="button" className="icon-btn" aria-label="Remove line" onClick={() => onChange(lines.filter((x) => x.id !== l.id))}><Trash2 size={15} /></button></td>
               </tr>
             ))}

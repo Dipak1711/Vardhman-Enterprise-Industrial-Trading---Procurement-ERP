@@ -1,4 +1,5 @@
 /** Demo data. Transactions are produced by running the real workflow actions, so every record is linked by ID. */
+import { stateOfCity } from './places.ts'
 import type { DB, Inquiry, Quotation, Role, SupplierQuote } from './types.ts'
 import { DB_VERSION } from './storage.ts'
 import * as A from '../domain/actions.ts'
@@ -327,7 +328,7 @@ export function seed(): DB {
     const open = !['Converted', 'Lost'].includes(status)
     db.leads.push({
       id, code: A.nextCode(db, 'LD'), company, contact, mobile: cus >= 0 ? db.customers[cus].mobile : mob(i + 300), email: `info@${slug(company)}.example.com`, address: 'Industrial Area', city,
-      state: cus >= 0 ? db.customers[cus].state : 'Maharashtra', country: 'India', industry, source, salesId: sales[i % 2].id, priority, status,
+      state: cus >= 0 ? db.customers[cus].state : stateOfCity('India', city), country: 'India', industry, source, salesId: sales[i % 2].id, priority, status,
       nextFollowUp: open ? addDays(now, [0, 1, -1, 3, 5][i % 5]) : '', notes: '', customerId: cus >= 0 ? `cus-${cus}` : undefined, createdAt: ago(i < 2 ? 175 : i * 4),
     })
     if (status !== 'New') db.followUps.push({

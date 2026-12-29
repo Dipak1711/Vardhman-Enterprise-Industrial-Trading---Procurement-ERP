@@ -3,15 +3,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard, Database,
-  DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Inbox, Landmark, LayoutGrid, LogOut, Menu, Package,
-  PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Scale, Search, Send, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
+  DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Landmark, LayoutGrid, LogOut, Menu, Package,
+  PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Search, Send, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Tags, Truck, UserCog, UserPlus, Users, Wallet, Warehouse, Workflow,
 } from 'lucide-react'
 import type { DB } from '../data/types'
 import * as A from '../domain/actions'
 import { billInfo, fmtDate, inr, invoiceInfo, orderStatus, poStatus, stockSummary, today } from '../domain/calc'
 import { NAV } from '../domain/permissions'
-import { cname, pname, sname } from '../pages/common'
+import { cname, sname } from '../pages/common'
 import { useApp } from './store'
 
 const ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
@@ -20,8 +20,8 @@ const ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
 }).map(([k, Icon]) => [k, <Icon size={19} />]))
 
 const ITEM_ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
-  leads: UserPlus, customers: Users, inquiries: Inbox, quotations: FileText, orders: ClipboardList, invoices: ReceiptText, followups: BellRing,
-  suppliers: Building2, 'supplier-quotes': FileSpreadsheet, compare: Scale, requisitions: Send, 'purchase-orders': ShoppingCart, grn: PackageCheck, bills: Receipt, 'supplier-payments': CreditCard,
+  leads: UserPlus, customers: Users, quotations: FileText, orders: ClipboardList, invoices: ReceiptText, followups: BellRing,
+  suppliers: Building2, 'supplier-quotes': FileSpreadsheet, requisitions: Send, 'purchase-orders': ShoppingCart, grn: PackageCheck, bills: Receipt, 'supplier-payments': CreditCard,
   products: Package, categories: Tags, specifications: SlidersHorizontal, history: History, inventory: Warehouse, movements: ArrowLeftRight,
   jobwork: Cog, machining: Hammer, tracking: Route, dispatch: Truck, challans: FileOutput,
   receivables: HandCoins, payables: Landmark, receipts: Wallet, 'payment-followups': PhoneCall, 'due-dates': CalendarClock, expenses: CreditCard,
@@ -35,7 +35,6 @@ function searchIndex(db: DB) {
   db.customers.forEach((x) => add('Customer', 'customers', x.code, x.company, `${x.code} · ${x.contact} · ${x.mobile}`, `/customers/${x.id}`, `${x.gstin} ${x.email}`))
   db.suppliers.forEach((x) => add('Supplier', 'suppliers', x.code, x.company, `${x.code} · ${x.contact} · ${x.mobile}`, `/suppliers/${x.id}`, x.gstin))
   db.products.forEach((x) => add('Product', 'products', x.code, x.name, `${x.code} · ${x.brand} · ${x.partNo}`, `/products/${x.id}`, `${x.manufacturer} ${x.model} ${x.specs} ${x.grade} ${x.dimensions}`))
-  db.inquiries.forEach((x) => add('Inquiry', 'inquiries', x.code, x.code, `${cname(db, x.customerId)} · ${x.rfqRef}`, `/inquiries/${x.id}`, x.items.map((i) => pname(db, i.productId)).join(' ')))
   db.quotations.forEach((x) => add('Quotation', 'quotations', x.code, x.code, `${cname(db, x.customerId)} · ${x.status}`, `/quotations/${x.id}`))
   db.orders.forEach((x) => add('Sales order', 'orders', x.code, x.code, `${cname(db, x.customerId)} · ${x.customerPO}`, `/orders/${x.id}`))
   db.purchaseOrders.forEach((x) => add('Purchase order', 'purchase-orders', x.code, x.code, sname(db, x.supplierId), `/purchase-orders/${x.id}`))
@@ -106,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // One group is open at a time: the one holding the current page, unless another is clicked.
   const [opened, setOpened] = useState<string | null>(null)
   const openGroup = opened ?? current?.group ?? ''
-  const record = second && second !== 'new' ? [...db.inquiries, ...db.quotations, ...db.orders, ...db.purchaseOrders, ...db.grns, ...db.bills, ...db.invoices, ...db.dispatches, ...db.leads, ...db.customers, ...db.suppliers, ...db.products].find((x) => x.id === second) : null
+  const record = second && second !== 'new' ? [...db.quotations, ...db.orders, ...db.purchaseOrders, ...db.grns, ...db.bills, ...db.invoices, ...db.dispatches, ...db.leads, ...db.customers, ...db.suppliers, ...db.products].find((x) => x.id === second) : null
   const recordName = record ? ('company' in record ? record.company : 'name' in record ? record.name : record.code) : second === 'new' ? 'New' : second?.replace(/-/g, ' ')
 
   useEffect(() => { setMobile(false); setBell(false); setOpened(null); window.scrollTo(0, 0) }, [pathname])

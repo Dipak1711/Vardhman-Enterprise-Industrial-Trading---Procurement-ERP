@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, Printer, X } from 'lucide-react'
 import type { DB, Line, Settings } from '../data/types'
-import { billInfo, costingCalc, docTotals, fmtDate, inr, invoiceInfo, lineAmounts, quoteCalc, today } from '../domain/calc'
+import { billInfo, docTotals, fmtDate, inr, invoiceInfo, lineAmounts } from '../domain/calc'
 import { byId } from '../domain/actions'
 import { useApp } from '../app/store'
 import { Button } from './ui'
@@ -37,7 +37,7 @@ function totalRows(doc: { items: Line[]; overallDiscountPct?: number; otherCharg
   return rows
 }
 
-export type DocKind = 'quotation' | 'order' | 'po' | 'bill' | 'invoice' | 'grn' | 'challan' | 'comparison' | 'enquiry' | 'receipt'
+export type DocKind = 'quotation' | 'order' | 'po' | 'bill' | 'invoice' | 'grn' | 'challan' | 'receipt'
 
 export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
   const s = db.settings
@@ -46,7 +46,7 @@ export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
     const q = byId(db.quotations, id); if (!q) return null
     const c = byId(db.customers, q.customerId)
     return { ...base, title: 'Quotation', number: q.code,
-      meta: [['Date', fmtDate(q.date)], ['Valid until', fmtDate(q.validUntil)], ['Your RFQ', byId(db.inquiries, q.inquiryId)?.rfqRef || '—'], ['Payment terms', q.paymentTerms], ['Delivery', q.deliveryTerms], ['Currency', q.currency]],
+      meta: [['Date', fmtDate(q.date)], ['Valid until', fmtDate(q.validUntil)], ['Payment terms', q.paymentTerms], ['Delivery', q.deliveryTerms], ['Currency', q.currency]],
       parties: [party('Quotation to', c, c?.billingAddress)], tables: [itemTable(db, q.items)], totals: totalRows(q), notes: q.notes, terms: q.terms }
   }
   if (kind === 'order' || kind === 'invoice') {
@@ -94,29 +94,6 @@ export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
       parties: [party('Consignee', c, d.address)],
       tables: [{ columns: ['#', 'Description', 'HSN', 'Quantity', 'Unit'], numeric: [3], rows: d.items.map((i, n) => { const p = byId(db.products, i.productId); return [String(n + 1), so?.items.find((x) => x.id === i.soItemId)?.description || p?.name || '', p?.hsn || '', String(i.qty), p?.unit || ''] }) }],
       terms: 'Please check the material on receipt and sign this challan.\n\nReceiver name, signature and date: ____________________' }
-  }
-  if (kind === 'comparison') {
-    const inq = byId(db.inquiries, id); if (!inq) return null
-    const c = byId(db.customers, inq.customerId)
-    return { ...base, title: 'Supplier Comparison Sheet', number: inq.code, landscape: true, meta: [['Date', fmtDate(today())], ['Customer', c?.company || ''], ['RFQ', inq.rfqRef || '—']],
-      tables: inq.items.map((item) => {
-        const costing = db.costings.find((x) => x.inquiryItemId === item.id)
-        const p = byId(db.products, item.productId)
-        const cc = costing && costingCalc(costing)
-        return {
-          heading: `${p?.name} — required ${item.qty} ${item.unit}${cc ? ` · cost ${inr(cc.landed)} · margin ${costing!.marginPct}% · selling ${inr(cc.final)} (${inr(cc.final / item.qty)} per ${item.unit})` : ''}`,
-          columns: ['Supplier', 'Rate', 'Disc %', 'GST %', 'Freight', 'Pack+Other', 'Landed/unit', 'Days', 'Payment', 'Valid till', 'Total', 'Selected'], numeric: [1, 2, 3, 4, 5, 6, 7, 10],
-          rows: !db.supplierQuotes.some((q) => q.inquiryItemId === item.id) ? [['No quotations yet', ...Array(11).fill('')]] : db.supplierQuotes.filter((q) => q.inquiryItemId === item.id).map((q) => { const a = quoteCalc(q); return [byId(db.suppliers, q.supplierId)?.company || '', inr(q.unitRate), String(q.discountPct), String(q.gstRate), inr(q.freight), inr(q.packing + q.other), inr(a.unitLanded), String(q.deliveryDays), q.paymentTerms, fmtDate(q.validUntil), inr(a.total), costing?.quoteId === q.id ? 'YES' : ''] }),
-        }
-      }), terms: 'Landed cost excludes GST. Selection considers specification, quality, delivery time and payment terms, not price alone.' }
-  }
-  if (kind === 'enquiry') {
-    const e = byId(db.enquiries, id); if (!e) return null
-    const inq = byId(db.inquiries, e.inquiryId), sup = byId(db.suppliers, e.supplierId)
-    return { ...base, title: 'Request for Quotation', number: e.code, meta: [['Date', fmtDate(e.date)], ['Required by', fmtDate(inq?.requiredDate)]],
-      parties: [party('To', sup, sup && `${sup.address}, ${sup.city}`)],
-      tables: [{ columns: ['#', 'Product', 'Make / Model', 'Specification', 'Qty', 'Unit'], numeric: [4], rows: (inq?.items || []).map((i, n) => [String(n + 1), byId(db.products, i.productId)?.name || '', `${i.brand} ${i.model}`, [i.specs, i.grade, i.size].filter(Boolean).join(', '), String(i.qty), i.unit]) }],
-      terms: 'Please quote your best rate with discount, GST, freight, packing, delivery time, payment terms and validity.' }
   }
   const r = byId(db.receipts, id); if (!r) return null
   const c = byId(db.customers, r.customerId), inv = byId(db.invoices, r.invoiceId)

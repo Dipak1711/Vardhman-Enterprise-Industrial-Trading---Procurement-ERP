@@ -10,7 +10,7 @@ import { Badge, Button, Card, Empty, Info, NextStep, PageHeader, RLink, Tabs } f
 import type { Values } from '../ui/form'
 import { DocButton, type DocKind } from '../ui/documents'
 import { Totals } from '../ui/lines'
-import { cname, ename, pname, ReceiptModal, sname, useRemove } from './common'
+import { cname, pname, ReceiptModal, sname, useRemove } from './common'
 import { LineTable } from './sales'
 import { GrnModal } from './procurement'
 import { blankJob, DispatchModal, JobWorkModal } from './operations'
@@ -45,7 +45,7 @@ export function OrderDetail() {
   const dcs = db.dispatches.filter((d) => d.salesOrderId === so.id && d.status !== 'Cancelled')
   const invoices = db.invoices.filter((i) => i.salesOrderId === so.id && !i.cancelled)
   const receipts = db.receipts.filter((r) => invoices.some((i) => i.id === r.invoiceId))
-  const quotation = A.byId(db.quotations, so.quotationId), inquiry = A.byId(db.inquiries, so.inquiryId)
+  const quotation = A.byId(db.quotations, so.quotationId)
   const sales = can('quotations'), live = so.approved && !so.cancelled
 
   const needPR = progress.some((p) => !prs.some((r) => r.soItemId === p.item.id) && p.onPO < p.ordered)
@@ -133,7 +133,7 @@ export function OrderDetail() {
             <thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">On PO</th><th className="num">Received</th><th className="num">Dispatched</th><th className="num">Delivered</th><th className="num">Invoiced</th><th className="num">Pending</th></tr></thead>
             <tbody>{progress.map((p) => <tr key={p.item.id}><td><RLink to={`/products/${p.item.productId}`}>{pname(db, p.item.productId)}</RLink></td>{[p.ordered, p.onPO, p.received, p.dispatched, p.delivered, p.invoiced, p.pending].map((v, i) => <td key={i} className="num">{v}</td>)}</tr>)}</tbody>
           </table></div></Card>
-          <Card title="Order details"><Info items={[['Inquiry', inquiry && <RLink to={`/inquiries/${inquiry.id}`}>{inquiry.code}</RLink>], ['Quotation', quotation && <RLink to={`/quotations/${quotation.id}`}>{quotation.code}</RLink>], ['Payment terms', so.paymentTerms], ['Shipping address', so.shippingAddress], ['Delivery instructions', so.instructions]]} /></Card>
+          <Card title="Order details"><Info items={[['Quotation', quotation && <RLink to={`/quotations/${quotation.id}`}>{quotation.code}</RLink>], ['Payment terms', so.paymentTerms], ['Shipping address', so.shippingAddress], ['Delivery instructions', so.instructions]]} /></Card>
         </> },
         { key: 'products', label: 'Products', count: so.items.length, content: () => <><Card flush><LineTable items={so.items} /></Card><Card><Totals doc={so} showProfit={cost} /></Card></> },
         { key: 'purchase', label: 'Purchase & Procurement', count: pos.length, hidden: !can('purchase-orders') && !can('requisitions'), content: () => <>
@@ -168,7 +168,7 @@ export function OrderDetail() {
         </> },
         { key: 'documents', label: 'Documents & Activity', content: () => <div className="split">
           <Card title="Documents" flush><Table empty="No documents." head={['Document', 'Number', '']} rows={documents.filter((d) => d.show).map((d) => ({ key: d.kind + d.id, cells: [d.type, d.code, <DocButton kind={d.kind} id={d.id} small label="Open" />] }))} /></Card>
-          <Card title="Activity" flush>{activity.length ? <ul className="feed">{activity.map((a) => <li key={a.id}><div>{a.text}</div><small>{fmtDate(a.at)} · {a.by}</small></li>)}</ul> : <Empty text="No recent activity." />}{inquiry && <div className="note flat">Handled by {ename(db, inquiry.salesId)}</div>}</Card>
+          <Card title="Activity" flush>{activity.length ? <ul className="feed">{activity.map((a) => <li key={a.id}><div>{a.text}</div><small>{fmtDate(a.at)} · {a.by}</small></li>)}</ul> : <Empty text="No recent activity." />}</Card>
         </div> },
       ]} />
       {receive && <GrnModal poId={receive} stay onClose={() => setReceive(null)} />}

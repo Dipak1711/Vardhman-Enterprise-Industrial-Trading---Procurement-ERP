@@ -11,7 +11,8 @@ Roles: Owner, Sales, Purchase, Accounts, Operations.
 
 ## Where things are
 - Sidebar groups: Dashboard, Sales & CRM, Procurement, Products & Inventory, Operations & Delivery, Finance, Reports, Settings.
-- An inquiry's page holds its whole pre-sales flow: supplier enquiries, supplier quotations, rate comparison and customer quotation.
+- Quotations are made directly for a customer (Customer page → New quotation), then turned into a sales order.
+- Supplier prices are kept under Procurement → Supplier Quotations; a new quotation line starts from the last one.
 - A sales order's page holds purchase, material receipt, job work, dispatch, invoice and payments.
 - Customer, supplier and product pages keep their history in tabs.
 

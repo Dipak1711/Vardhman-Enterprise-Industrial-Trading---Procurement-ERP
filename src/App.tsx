@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
 import { AppProvider, repo, useApp } from './app/store'
 import { Layout } from './app/Layout'
@@ -7,10 +7,9 @@ import { Login } from './app/Login'
 import { Card, Empty } from './ui/ui'
 import { Dashboard } from './pages/dashboard'
 import { Categories, CustomerDetail, Customers, Employees, LeadDetail, Leads, NotFound, ProductDetail, Products, SupplierDetail, Suppliers } from './pages/masters'
-import { Inquiries, InquiryDetail, InquiryEditor } from './pages/inquiries'
 import { FollowUps, InvoiceDetail, Invoices, OrderEditor, Orders, QuotationDetail, QuotationEditor, Quotations } from './pages/sales'
 import { OrderDetail } from './pages/order'
-import { CompareList, ComparePage, SupplierQuotes } from './pages/compare'
+import { SupplierQuotes } from './pages/supplier-quotes'
 import { BillDetail, Bills, GrnDetail, Grns, PODetail, POEditor, PurchaseOrders, Requisitions, SupplierPayments } from './pages/procurement'
 import { ChallanDetail, Challans, DispatchBoard, Inventory, JobWorkPage, Movements, Tracking } from './pages/operations'
 import { DueDates, Expenses, Payables, Receipts, Receivables } from './pages/finance'
@@ -21,14 +20,12 @@ const ROUTES: [string, ReactNode][] = [
   ['/', <Dashboard />],
   ['/leads', <Leads />], ['/leads/:id', <LeadDetail />],
   ['/customers', <Customers />], ['/customers/:id', <CustomerDetail />],
-  ['/inquiries', <Inquiries />], ['/inquiries/new', <InquiryEditor />], ['/inquiries/:id', <InquiryDetail />], ['/inquiries/:id/edit', <InquiryEditor />],
   ['/quotations', <Quotations />], ['/quotations/new', <QuotationEditor />], ['/quotations/:id', <QuotationDetail />], ['/quotations/:id/edit', <QuotationEditor />],
   ['/orders', <Orders />], ['/orders/new', <OrderEditor />], ['/orders/:id', <OrderDetail />], ['/orders/:id/edit', <OrderEditor />],
   ['/invoices', <Invoices />], ['/invoices/:id', <InvoiceDetail />],
   ['/followups', <FollowUps kind="Sales" />],
   ['/suppliers', <Suppliers />], ['/suppliers/:id', <SupplierDetail />],
   ['/supplier-quotes', <SupplierQuotes />],
-  ['/compare', <CompareList />], ['/compare/:id', <ComparePage />],
   ['/requisitions', <Requisitions />],
   ['/purchase-orders', <PurchaseOrders />], ['/purchase-orders/new', <POEditor />], ['/purchase-orders/:id', <PODetail />], ['/purchase-orders/:id/edit', <POEditor />],
   ['/grn', <Grns />], ['/grn/:id', <GrnDetail />],
@@ -66,8 +63,10 @@ function Pages() {
   const { can, user } = useApp()
   const location = useLocation()
   if (!user) return <Login />
+  // Old bookmarks to the removed inquiry and comparison screens.
+  if (/^\/(inquiries|compare)(\/|$)/.test(location.pathname)) return <Navigate to="/" replace />
   const key = location.pathname.split('/')[1] || 'dashboard'
-  const denied = !can(key) || (user.role !== 'Owner' && user.role !== 'Sales' && /^\/(orders|inquiries)\/(new|[^/]+\/edit)/.test(location.pathname))
+  const denied = !can(key) || (user.role !== 'Owner' && user.role !== 'Sales' && /^\/orders\/(new|[^/]+\/edit)/.test(location.pathname))
   return (
     <Layout>
       <ErrorBoundary key={location.pathname}>

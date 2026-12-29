@@ -11,14 +11,10 @@ import { DataTable, type Column, type Filter } from '../ui/table'
 import { FormModal, type Field, type Values } from '../ui/form'
 
 export const INDUSTRIES = ['Chemicals', 'Pharmaceuticals', 'Automotive', 'Sugar', 'Construction', 'Cement', 'Food Processing', 'Textiles', 'Power', 'Packaging', 'Steel', 'Paper', 'Ceramics', 'Dairy', 'Plastics', 'Marine', 'Logistics', 'Renewable Energy', 'Cold Storage', 'Other']
-export const STATES = ['Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Other / Outside India']
-export const COUNTRIES = ['India', 'United Arab Emirates', 'Saudi Arabia', 'Oman', 'China', 'Germany', 'Italy', 'Japan', 'Singapore', 'United Kingdom', 'United States', 'Other']
-export const CITIES = ['Ahmedabad', 'Ankleshwar', 'Bengaluru', 'Bharuch', 'Bhiwandi', 'Chennai', 'Coimbatore', 'Delhi', 'Durgapur', 'Hyderabad', 'Kolkata', 'Mumbai', 'Navi Mumbai', 'Pune', 'Raipur', 'Satna', 'Surat', 'Thane', 'Vadodara', 'Vapi']
 export const UNITS = ['Nos', 'Set', 'Mtr', 'Kg', 'Ton', 'Ltr', 'Box', 'Bag', 'Drum', 'Pair', 'Roll', 'Sqm', 'Lot']
 export const PRIORITIES = ['High', 'Medium', 'Low']
 export const LEAD_SOURCES = ['Website', 'Referral', 'IndiaMART', 'Exhibition', 'Cold Call', 'LinkedIn', 'Visit', 'Existing Customer', 'Other']
 export const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Inquiry Received', 'Quotation Submitted', 'Negotiation', 'Converted', 'Lost']
-export const INQUIRY_STATUSES = ['New', 'Under Review', 'Supplier Enquiry', 'Costing in Progress', 'Quotation Ready', 'Quotation Submitted', 'Negotiation', 'Approved', 'Rejected', 'Converted to Order']
 export const PAY_MODES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Cheque', 'Cash', 'Demand Draft']
 export const LOCATIONS = ['Main Store', 'Bhiwandi Warehouse', 'Site Yard']
 export const PROCESS_TYPES = ['Machining', 'Fabrication', 'Cutting', 'Grinding', 'Coating', 'Finishing', 'Other']

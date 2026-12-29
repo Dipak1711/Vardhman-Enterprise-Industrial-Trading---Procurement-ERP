@@ -68,7 +68,7 @@ export function Backup() {
     if (!f) return
     try {
       const data = parseDB(await f.text())
-      confirm({ title: 'Restore this backup?', message: `${f.name} contains ${data.customers.length} customers, ${data.inquiries.length} inquiries and ${data.orders.length} sales orders. All current data will be replaced.`, label: 'Restore', danger: true,
+      confirm({ title: 'Restore this backup?', message: `${f.name} contains ${data.customers.length} customers, ${data.quotations.length} quotations and ${data.orders.length} sales orders. All current data will be replaced.`, label: 'Restore', danger: true,
         onYes: () => { try { repo.replace(data); toast('Backup restored') } catch (e) { toast((e as Error).message, true) } } })
     } catch (e) {
       toast(`Nothing was changed. ${(e as Error).message}`, true)
@@ -92,7 +92,7 @@ export function DemoData() {
   return (
     <>
       <PageHeader title="Demo Data" subtitle={`Sample records for demonstration. Current size ${size()}.`} />
-      <Card title="Records"><div className="counts">{COLLECTIONS.map((c) => <div key={c}><b>{db[c].length}</b><span>{c.replace(/[A-Z]/g, (m) => ' ' + m.toLowerCase())}</span></div>)}</div></Card>
+      <Card title="Records"><div className="counts">{COLLECTIONS.filter((c) => !['inquiries', 'enquiries', 'costings'].includes(c)).map((c) => <div key={c}><b>{db[c].length}</b><span>{c.replace(/[A-Z]/g, (m) => ' ' + m.toLowerCase())}</span></div>)}</div></Card>
       <Card title="Reset demo data">
         <p>Removes everything you have entered and reloads the original sample business, with dates relative to today.</p>
         <Button variant="danger" icon={<RotateCcw size={14} />} onClick={() => confirm({ title: 'Reset all data?', message: 'All changes made in this browser will be lost. Export a backup first if you need them.', label: 'Reset data', danger: true, onYes: () => { try { repo.reset(); toast('Demo data restored') } catch (e) { toast((e as Error).message, true) } } })}>Reset demo data</Button>

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, Check, CopyPlus, IndianRupee, Pencil, Plus, Send, ShoppingCart, Trash2, X } from 'lucide-react'
-import type { FollowUp, Line, Quotation, SalesOrder } from '../data/types'
+import type { DB, FollowUp, Line, Quotation, SalesOrder } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, docTotals, fmtDate, inr, invoiceInfo, lineAmounts, ORDER_STATUSES, orderProgress, orderStatus, PAYMENT_TERMS, today } from '../domain/calc'
 import { useApp } from '../app/store'
@@ -11,6 +11,7 @@ import { DataTable } from '../ui/table'
 import { FormFields, FormModal, useForm, type Field } from '../ui/form'
 import { DocButton } from '../ui/documents'
 import { LineEditor, Totals } from '../ui/lines'
+import { offersFor, priceFrom, SupplierOffers } from './supplier-quotes'
 import { cname, customerOptions, ename, FollowUpModal, pname, ReceiptModal, useRemove } from './common'
 import { NotFound } from './masters'
 
@@ -18,11 +19,20 @@ export function LineTable({ items }: { items: Line[] }) {
   const { db } = useApp()
   return <div className="table-scroll"><table>
     <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Rate</th><th className="num">Disc %</th><th className="num">GST %</th><th className="num">Amount</th></tr></thead>
-    <tbody>{items.map((l) => <tr key={l.id}><td><RLink to={`/products/${l.productId}`}>{pname(db, l.productId)}</RLink><small>{l.description}</small></td><td className="num">{l.qty} {l.unit}</td><td className="num">{inr(l.rate)}</td><td className="num">{l.discountPct || 0}</td><td className="num">{l.gstRate}</td><td className="num">{inr(lineAmounts(l).taxable)}</td></tr>)}</tbody>
+    <tbody>{items.map((l) => <tr key={l.id}><td><RLink to={`/products/${l.productId}`}>{pname(db, l.productId)}</RLink><small>{l.description.replace(`${pname(db, l.productId)} — `, '').replace(pname(db, l.productId), '')}</small></td><td className="num">{l.qty} {l.unit}</td><td className="num">{inr(l.rate)}</td><td className="num">{l.discountPct || 0}</td><td className="num">{l.gstRate}</td><td className="num">{inr(lineAmounts(l).taxable)}</td></tr>)}</tbody>
   </table></div>
 }
 
 /* ---------- quotations ---------- */
+/** A product added to a quotation starts from the best supplier price plus the usual profit, else the last price quoted. */
+function startingPrice(db: DB, productId: string): Partial<Line> {
+  const newest = <T extends { date: string }>(l: T[]) => [...l].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const best = offersFor(db, productId)[0]
+  if (best) return priceFrom(db, best)
+  const sold = newest(db.quotations.filter((q) => q.items.some((l) => l.productId === productId)))?.items.find((l) => l.productId === productId)
+  return { rate: sold?.rate || 0, costRate: sold?.costRate || 0, supplierId: undefined }
+}
+
 export function Quotations() {
   const { db } = useApp()
   return (
@@ -31,7 +41,6 @@ export function Quotations() {
       <DataTable name="quotations" rows={db.quotations} link={(q) => `/quotations/${q.id}`} date={(q) => q.date} searchText={(q) => q.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'Quotation', get: (q) => q.code }, { label: 'Date', get: (q) => q.date, type: 'date' }, { label: 'Customer', get: (q) => cname(db, q.customerId) },
-          { label: 'Inquiry', hide: true, get: (q) => A.byId(db.inquiries, q.inquiryId)?.code || '' }, { label: 'Valid until', hide: true, get: (q) => q.validUntil, type: 'date' },
           { label: 'Value', get: (q) => docTotals(q).grand, type: 'money', total: true }, { label: 'Status', get: (q) => q.status, type: 'status' },
         ]}
         filters={[{ key: 'status', label: 'Status', get: (q) => q.status }, { key: 'stage', label: 'Stage', get: (q) => ['Draft', 'Submitted'].includes(q.status) ? 'Open' : 'Closed' }, { key: 'customer', label: 'Customer', get: (q) => cname(db, q.customerId) }]} />
@@ -39,20 +48,17 @@ export function Quotations() {
   )
 }
 
-export function QuotationEditor({ quotationId, inquiryId, onDone }: { quotationId?: string; inquiryId?: string; onDone?: (id?: string) => void }) {
+export function QuotationEditor() {
   const { db, run, toast, cost } = useApp()
-  const route = useParams()
-  const id = onDone ? quotationId : route.id
+  const { id } = useParams()
   const [params] = useSearchParams()
   const nav = useNavigate()
   const existing = A.byId(db.quotations, id)
-  const startInq = A.byId(db.inquiries, inquiryId || params.get('inquiry') || '')
+  const startCustomer = params.get('customer') || ''
   const terms = (cid?: string) => A.byId(db.customers, cid)?.paymentTerms || '30 Days'
-  const [lines, setLines] = useState<Line[]>(() => existing ? structuredClone(existing.items) : startInq ? A.quotationLines(db, startInq) : [])
+  const [lines, setLines] = useState<Line[]>(() => existing ? structuredClone(existing.items) : [])
   const fields: Field[] = [
     { key: 'customerId', label: 'Customer', type: 'search', required: true, options: customerOptions(db), fill: (v) => ({ paymentTerms: terms(v), inquiryId: '' }) },
-    { key: 'inquiryId', label: 'Reference inquiry', type: 'search', options: (v) => db.inquiries.filter((i) => !v.customerId || i.customerId === v.customerId).map((i) => ({ value: i.id, label: `${i.code} — ${cname(db, i.customerId)}` })),
-      fill: (v) => { const inq = A.byId(db.inquiries, v); if (!inq) return {}; setLines(A.quotationLines(db, inq)); return { customerId: inq.customerId, paymentTerms: terms(inq.customerId) } } },
     { key: 'date', label: 'Date', type: 'date', required: true },
     { key: 'validUntil', label: 'Valid until', type: 'date', required: true },
     { key: 'paymentTerms', label: 'Payment terms', type: 'select', options: PAYMENT_TERMS, required: true },
@@ -66,7 +72,7 @@ export function QuotationEditor({ quotationId, inquiryId, onDone }: { quotationI
     { key: 'terms', label: 'Terms & conditions', type: 'textarea' },
   ]
   const form = useForm([...fields, ...extra], existing ? { ...existing } : {
-    customerId: startInq?.customerId || '', inquiryId: startInq?.id || '', date: today(), validUntil: addDays(today(), db.settings.quoteValidDays), paymentTerms: terms(startInq?.customerId),
+    customerId: startCustomer, date: today(), validUntil: addDays(today(), db.settings.quoteValidDays), paymentTerms: terms(startCustomer),
     deliveryTerms: db.settings.deliveryTerms, currency: 'INR', overallDiscountPct: 0, otherCharges: 0, notes: '', terms: db.settings.quoteTerms,
   })
   if (id && !existing) return <NotFound />
@@ -76,20 +82,20 @@ export function QuotationEditor({ quotationId, inquiryId, onDone }: { quotationI
     if (!form.check()) return toast('Please correct the highlighted fields.', true)
     const rec = { code: '', baseCode: '', revision: 0, status: 'Draft', ...form.values, ...doc, id: existing?.id || A.uid() } as unknown as Quotation
     const r = run((d) => { const qid = A.saveQuotation(d, rec); if (submit) A.setQuotationStatus(d, qid, 'Submitted'); return qid }, submit ? 'Quotation saved and marked as submitted' : 'Draft saved')
-    if (r) { if (onDone) onDone(r.value); else nav(`/quotations/${r.value}`, { replace: true }) }
+    if (r) nav(`/quotations/${r.value}`, { replace: true })
   }
   return (
     <>
-      {onDone ? <div className="note">{existing ? `Editing ${existing.code}.` : 'New quotation for this inquiry.'} Prices come from saved costing sheets where available.</div>
-        : <PageHeader title={existing ? `Edit ${existing.code}` : 'New quotation'} subtitle="Prices come from saved costing sheets where available" />}
+      <PageHeader title={existing ? `Edit ${existing.code}` : 'New quotation'} subtitle="Choose the customer, add products, then save" />
       <Card><FormFields fields={fields} values={form.values} errors={form.errors} set={form.set} /></Card>
-      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} showCost={cost} /></Card>
+      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} price={(productId) => startingPrice(db, productId)} hidePrice /></Card>
+      {cost && lines.filter((l) => l.productId).map((l) => <SupplierOffers key={l.id + l.productId} line={l} onChoose={(patch) => setLines((all) => all.map((o) => o.id === l.id ? { ...o, ...patch } : o))} />)}
       <div className="split">
         <Card><FormFields fields={extra} values={form.values} errors={form.errors} set={form.set} /></Card>
         <Card title="Summary"><Totals doc={doc} showProfit={cost} /></Card>
       </div>
       <div className="sticky-actions">
-        {(!onDone || existing) && <Button onClick={() => onDone ? onDone() : nav(-1)}>Cancel</Button>}
+        <Button onClick={() => nav(-1)}>Cancel</Button>
         <Button onClick={() => save(false)}>Save draft</Button>
         <Button variant="primary" onClick={() => save(true)}>Save & submit</Button>
       </div>
@@ -97,11 +103,9 @@ export function QuotationEditor({ quotationId, inquiryId, onDone }: { quotationI
   )
 }
 
-export function QuotationDetail({ quotationId, onSelect, onEdit }: { quotationId?: string; onSelect?: (id: string) => void; onEdit?: (id: string) => void }) {
+export function QuotationDetail() {
   const { db, run, confirm, cost } = useApp()
-  const route = useParams()
-  const id = quotationId || route.id
-  const embedded = !!onSelect
+  const { id } = useParams()
   const nav = useNavigate()
   const remove = useRemove()
   const [convert, setConvert] = useState(false)
@@ -114,22 +118,22 @@ export function QuotationDetail({ quotationId, onSelect, onEdit }: { quotationId
     <>
       <PageHeader title={q.code} status={q.status} subtitle={<><RLink to={`/customers/${q.customerId}`}>{cname(db, q.customerId)}</RLink> · {fmtDate(q.date)} · {inr(docTotals(q).grand)}</>} actions={<>
         <DocButton kind="quotation" id={q.id} />
-        {q.status === 'Draft' && <><Button icon={<Pencil size={14} />} onClick={() => onEdit ? onEdit(q.id) : nav(`/quotations/${q.id}/edit`)}>Edit</Button><Button variant="primary" icon={<Send size={14} />} onClick={() => mark('Submitted')}>Submit</Button></>}
+        {q.status === 'Draft' && <><Button icon={<Pencil size={14} />} onClick={() => nav(`/quotations/${q.id}/edit`)}>Edit</Button><Button variant="primary" icon={<Send size={14} />} onClick={() => mark('Submitted')}>Submit</Button></>}
         {q.status === 'Submitted' && <><Button variant="primary" icon={<Check size={14} />} onClick={() => mark('Accepted')}>Accepted</Button><Button icon={<X size={14} />} onClick={() => mark('Rejected')}>Rejected</Button></>}
-        {['Draft', 'Submitted', 'Rejected'].includes(q.status) && <Button icon={<CopyPlus size={14} />} onClick={() => { const r = run((d) => A.reviseQuotation(d, q.id), 'Revision created'); if (r) { if (onEdit) onEdit(r.value); else nav(`/quotations/${r.value}/edit`) } }}>Revise</Button>}
+        {['Draft', 'Submitted', 'Rejected'].includes(q.status) && <Button icon={<CopyPlus size={14} />} onClick={() => { const r = run((d) => A.reviseQuotation(d, q.id), 'Revision created'); if (r) nav(`/quotations/${r.value}/edit`) }}>Revise</Button>}
         {q.status === 'Accepted' && !order && <Button variant="primary" icon={<ShoppingCart size={14} />} onClick={() => setConvert(true)}>Convert to sales order</Button>}
-        {q.status === 'Draft' && <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('quotations', q.id, 'quotation', embedded ? () => onSelect!('') : () => nav('/quotations'))}>Delete</Button>}
+        {q.status === 'Draft' && <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('quotations', q.id, 'quotation', () => nav('/quotations'))}>Delete</Button>}
       </>} />
       {order && <div className="note">Converted to sales order <RLink to={`/orders/${order.id}`}>{order.code}</RLink>.</div>}
-      <Card><Info items={[['Reference inquiry', q.inquiryId && <RLink to={`/inquiries/${q.inquiryId}`}>{A.byId(db.inquiries, q.inquiryId)?.code}</RLink>], ['Comparison sheet', q.inquiryId && db.costings.some((c) => c.inquiryId === q.inquiryId) && <RLink to={`/inquiries/${q.inquiryId}?tab=comparison`}>View supplier comparison</RLink>], ['Valid until', fmtDate(q.validUntil)], ['Payment terms', q.paymentTerms], ['Delivery terms', q.deliveryTerms], ['Currency', q.currency], ['Notes', q.notes]]} /></Card>
+      <Card><Info items={[['Valid until', fmtDate(q.validUntil)], ['Payment terms', q.paymentTerms], ['Delivery terms', q.deliveryTerms], ['Currency', q.currency], ['Notes', q.notes]]} /></Card>
       <Card title="Products" flush><LineTable items={q.items} /></Card>
       <div className="split">
-        <Card title="Revisions" flush><table><tbody>{revisions.map((r) => <tr key={r.id}><td>{r.id === q.id ? <b>{r.code}</b> : onSelect ? <button className="link" onClick={() => onSelect(r.id)}>{r.code}</button> : <RLink to={`/quotations/${r.id}`}>{r.code}</RLink>}</td><td>{fmtDate(r.date)}</td><td className="num">{inr(docTotals(r).grand)}</td><td><Badge status={r.status} /></td></tr>)}</tbody></table></Card>
+        <Card title="Revisions" flush><table><tbody>{revisions.map((r) => <tr key={r.id}><td>{r.id === q.id ? <b>{r.code}</b> : <RLink to={`/quotations/${r.id}`}>{r.code}</RLink>}</td><td>{fmtDate(r.date)}</td><td className="num">{inr(docTotals(r).grand)}</td><td><Badge status={r.status} /></td></tr>)}</tbody></table></Card>
         <Card title="Summary"><Totals doc={q} showProfit={cost} /></Card>
       </div>
       {convert && <FormModal title="Convert to sales order" submitLabel="Create sales order" onClose={() => setConvert(false)}
         fields={[{ key: 'customerPO', label: 'Customer PO number', required: true }, { key: 'deliveryDate', label: 'Delivery date', type: 'date', required: true }]}
-        initial={{ customerPO: '', deliveryDate: addDays(today(), 21) }}
+        initial={{ customerPO: `TEST-PO-${q.code.slice(-4)}`, deliveryDate: addDays(today(), 21) }}
         onSubmit={(v) => { const r = run((d) => A.convertQuotation(d, q.id, v as { customerPO: string; deliveryDate: string }), 'Sales order created'); if (r) nav(`/orders/${r.value}`); return !!r }} />}
     </>
   )
@@ -191,7 +195,7 @@ export function OrderEditor() {
     <>
       <PageHeader title={existing ? `Edit ${existing.code}` : 'New sales order'} />
       <Card><FormFields fields={fields} values={form.values} errors={form.errors} set={form.set} /></Card>
-      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} showCost={cost} /></Card>
+      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} /></Card>
       <div className="split"><Card><FormFields fields={extra} values={form.values} errors={form.errors} set={form.set} /></Card><Card title="Summary"><Totals doc={doc} showProfit={cost} /></Card></div>
       <div className="sticky-actions"><Button onClick={() => nav(-1)}>Cancel</Button><Button variant="primary" onClick={save}>Save order</Button></div>
     </>

@@ -162,7 +162,7 @@ export function DispatchModal({ orderId, stay, onClose }: { orderId?: string; st
   const nav = useNavigate()
   const open = db.orders.filter((o) => o.approved && !o.cancelled && orderProgress(db, o).some((p) => p.pending > 0))
   const address = (id: string) => A.byId(db.orders, id)?.shippingAddress || ''
-  const [f, setF] = useState({ salesOrderId: orderId || '', date: today(), location: 'Main Store', transporter: '', vehicle: '', lrNo: '', address: address(orderId || ''), expectedDate: addDays(today(), 3) })
+  const [f, setF] = useState({ salesOrderId: orderId || '', date: today(), location: 'Main Store', transporter: 'Test Transport', vehicle: '', lrNo: '', address: address(orderId || ''), expectedDate: addDays(today(), 3) })
   const [qty, setQty] = useState<Record<string, string>>({})
   const so = A.byId(db.orders, f.salesOrderId)
   const lines = so ? orderProgress(db, so).filter((p) => p.pending > 0) : []

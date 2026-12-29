@@ -16,6 +16,7 @@ export interface Field {
   hint?: string
   span?: boolean
   readOnly?: boolean
+  placeholder?: string
   show?: (v: Values) => boolean
   /** Extra values to set when this field changes (auto-fill). */
   fill?: (value: any, v: Values) => Values
@@ -90,7 +91,7 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
                   {value !== '' && !options.some((o) => o.value === String(value)) && <option value={value}>{value}</option>}
                   {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>)
-              else if (f.type === 'search') input = <SearchSelect value={value} options={options} onChange={change} invalid={!!bad} disabled={f.readOnly} />
+              else if (f.type === 'search') input = <SearchSelect value={value} options={options} onChange={change} placeholder={f.placeholder} invalid={!!bad} disabled={f.readOnly} />
               else if (f.type === 'multi') input = <MultiSelect value={value} options={options} onChange={change} />
               else if (f.type === 'textarea') input = <textarea className={bad} rows={3} value={value} readOnly={f.readOnly} onChange={(e) => change(e.target.value)} />
               else if (f.type === 'files') input = <FileInput value={values[f.key]} onChange={change} />
