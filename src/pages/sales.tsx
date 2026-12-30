@@ -57,6 +57,9 @@ export function QuotationEditor() {
   const startCustomer = params.get('customer') || ''
   const terms = (cid?: string) => A.byId(db.customers, cid)?.paymentTerms || '30 Days'
   const [lines, setLines] = useState<Line[]>(() => existing ? structuredClone(existing.items) : [])
+  // Only one product's suppliers are compared at a time.
+  const [open, setOpen] = useState('')
+  const comparing = cost ? lines.find((l) => l.id === open && l.productId) : undefined
   const fields: Field[] = [
     { key: 'customerId', label: 'Customer', type: 'search', required: true, options: customerOptions(db), fill: (v) => ({ paymentTerms: terms(v), inquiryId: '' }) },
     { key: 'date', label: 'Date', type: 'date', required: true },
@@ -88,8 +91,11 @@ export function QuotationEditor() {
     <>
       <PageHeader title={existing ? `Edit ${existing.code}` : 'New quotation'} subtitle="Choose the customer, add products, then save" />
       <Card><FormFields fields={fields} values={form.values} errors={form.errors} set={form.set} /></Card>
-      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} price={(productId) => startingPrice(db, productId)} hidePrice /></Card>
-      {cost && lines.filter((l) => l.productId).map((l) => <SupplierOffers key={l.id + l.productId} line={l} onChoose={(patch) => setLines((all) => all.map((o) => o.id === l.id ? { ...o, ...patch } : o))} />)}
+      <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} price={(productId) => startingPrice(db, productId)} hidePrice rowAction={cost ? (l) => <div className="compare-cell">
+        <Button small variant={l.id === open ? 'primary' : undefined} onClick={() => setOpen(l.id === open ? '' : l.id)}>{l.id === open ? 'Close' : 'Compare'}</Button>
+        <small>{A.byId(db.suppliers, l.supplierId)?.company}</small>
+      </div> : undefined} /></Card>
+      {comparing && <SupplierOffers key={comparing.id + comparing.productId} line={comparing} onClose={() => setOpen('')} onChoose={(patch) => setLines((all) => all.map((o) => o.id === comparing.id ? { ...o, ...patch } : o))} />}
       <div className="split">
         <Card><FormFields fields={extra} values={form.values} errors={form.errors} set={form.set} /></Card>
         <Card title="Summary"><Totals doc={doc} showProfit={cost} /></Card>

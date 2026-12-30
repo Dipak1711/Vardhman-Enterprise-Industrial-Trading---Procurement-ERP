@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import type { DB, Line } from '../data/types'
 import { uid } from '../domain/actions'
@@ -8,7 +9,7 @@ export const productOptions = (db: DB, includeInactive = false) =>
   db.products.filter((p) => includeInactive || p.status === 'Active').map((p) => ({ value: p.id, label: p.name, sub: `${p.code} · ${p.brand} · ${p.partNo} · ${p.model} · ${p.specs}` }))
 export const GST_RATES = [0, 5, 12, 18, 28]
 
-export function LineEditor({ db, lines, onChange, buying, price, hidePrice }: { db: DB; lines: Line[]; onChange: (l: Line[]) => void; buying?: boolean; price?: (productId: string) => Partial<Line>; hidePrice?: boolean }) {
+export function LineEditor({ db, lines, onChange, buying, price, hidePrice, rowAction }: { db: DB; lines: Line[]; onChange: (l: Line[]) => void; buying?: boolean; price?: (productId: string) => Partial<Line>; hidePrice?: boolean; rowAction?: (l: Line) => ReactNode }) {
   const options = productOptions(db)
   const patch = (id: string, p: Partial<Line>) => onChange(lines.map((l) => l.id === id ? { ...l, ...p } : l))
   const num = (l: Line, k: 'qty' | 'rate') => (
@@ -19,7 +20,7 @@ export function LineEditor({ db, lines, onChange, buying, price, hidePrice }: { 
     <>
       <div className="table-scroll lines">
         <table>
-          <thead><tr><th style={{ minWidth: 260 }}>Product</th><th>Qty</th><th>Unit</th>{!hidePrice && <><th>Unit rate (₹)</th><th className="num">Amount</th></>}<th /></tr></thead>
+          <thead><tr><th style={{ minWidth: 260 }}>Product</th><th>Qty</th><th>Unit</th>{!hidePrice && <><th>Unit rate (₹)</th><th className="num">Amount</th></>}{rowAction && <th>Suppliers</th>}<th /></tr></thead>
           <tbody>
             {lines.map((l) => (
               <tr key={l.id}>
@@ -34,6 +35,7 @@ export function LineEditor({ db, lines, onChange, buying, price, hidePrice }: { 
                 <td>{num(l, 'qty')}</td>
                 <td>{l.unit}</td>
                 {!hidePrice && <><td>{num(l, 'rate')}</td><td className="num">{inr(lineAmounts(l).taxable)}</td></>}
+                {rowAction && <td>{l.productId && rowAction(l)}</td>}
                 <td><button type="button" className="icon-btn" aria-label="Remove line" onClick={() => onChange(lines.filter((x) => x.id !== l.id))}><Trash2 size={15} /></button></td>
               </tr>
             ))}

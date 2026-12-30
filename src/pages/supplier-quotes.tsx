@@ -1,5 +1,5 @@
 /** Prices received from suppliers. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, History, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { DB, Line, SupplierQuote } from '../data/types'
@@ -90,7 +90,9 @@ export function priceFrom(db: DB, q: SupplierQuote) {
 }
 
 /** All suppliers for one quotation line, side by side, so the best deal can be chosen. */
-export function SupplierOffers({ line, onChoose }: { line: Line; onChoose: (patch: Partial<Line>) => void }) {
+export function SupplierOffers({ line, onChoose, onClose }: { line: Line; onChoose: (patch: Partial<Line>) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [])
   const { db, can } = useApp()
   const [fast, setFast] = useState(false)
   const [add, setAdd] = useState(false)
@@ -101,7 +103,10 @@ export function SupplierOffers({ line, onChoose }: { line: Line; onChoose: (patc
   // A first price added from here is used straight away.
   useEffect(() => { if (!line.rate && offers[0]) onChoose(priceFrom(db, offers[0])) }, [line.rate, offers[0]?.id])
   return (
-    <Card title={`Suppliers for ${pname(db, line.productId)} — ${line.qty} ${line.unit}`} action={can('supplier-quotes') && <Button small icon={<Plus size={14} />} onClick={() => setAdd(true)}>Add supplier price</Button>}>
+    <div ref={box} className="offers-box"><Card title={`Suppliers for ${pname(db, line.productId)} — ${line.qty} ${line.unit}`} action={<div className="actions">
+      {can('supplier-quotes') && <Button small icon={<Plus size={14} />} onClick={() => setAdd(true)}>Add supplier price</Button>}
+      <Button small onClick={onClose}>Close</Button>
+    </div>}>
       {offers.length > 1 && <div className="pill-bar">
         <span className="muted">Show first:</span>
         <button type="button" className={fast ? '' : 'on'} onClick={() => setFast(false)}>Lowest price</button>
@@ -110,7 +115,8 @@ export function SupplierOffers({ line, onChoose }: { line: Line; onChoose: (patc
       {offers.length ? <ul className="offers">{list.map((q, n) => {
         const each = quoteCalc(q).unitLanded, on = q.supplierId === line.supplierId
         const supplier = A.byId(db.suppliers, q.supplierId)
-        return <li key={q.id} className={on ? 'on' : ''}>
+        // The whole card is clickable; the button inside passes its click up to it (and keeps it usable by keyboard).
+        return <li key={q.id} className={on ? 'on' : ''} onClick={() => onChoose(priceFrom(db, q))}>
           <header><i className="rank">{n + 1}</i><b>{supplier?.company}</b></header>
           <div className="tags">
             {offers.length > 1 && each === cheapest && <em className="badge green">Lowest price</em>}
@@ -123,12 +129,12 @@ export function SupplierOffers({ line, onChoose }: { line: Line; onChoose: (patc
             <div><dt>Payment</dt><dd>{q.paymentTerms}</dd></div>
             <div><dt>Rating</dt><dd>★ {supplier?.rating}</dd></div>
           </dl>
-          <Button variant={on ? 'primary' : undefined} icon={on ? <Check size={15} /> : undefined} onClick={() => onChoose(priceFrom(db, q))}>{on ? 'Chosen' : 'Choose'}</Button>
+          <Button variant={on ? 'primary' : undefined} icon={on ? <Check size={15} /> : undefined}>{on ? 'Chosen' : 'Choose'}</Button>
         </li>
       })}</ul> : <Empty text="No supplier price for this product yet." />}
       {line.rate > 0 && <p className="sell">Price to customer: <b>{inr(line.rate)}</b> per {line.unit} · total <b>{inr(line.rate * line.qty)}</b> + GST</p>}
       {add && <SupplierQuoteModal initial={blankQuote({ productId: line.productId, qty: line.qty || 1, gstRate: String(line.gstRate) })} onClose={() => setAdd(false)} />}
-    </Card>
+    </Card></div>
   )
 }
 

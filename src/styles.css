@@ -171,7 +171,10 @@ legend { padding: 0; margin-bottom: 10px; font-size: 12px; font-weight: 700; tex
 .lines td input.num { min-width: 80px; }
 .offers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .offers li { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+.offers li { cursor: pointer; } .offers li:hover { border-color: #9db4de; box-shadow: 0 4px 14px rgb(16 33 70 / .10); }
 .offers li.on { border-color: var(--primary); background: var(--primary-soft); }
+.offers-box { scroll-margin: 80px 0 90px; }
+.compare-cell small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .offers header { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; } .offers header b { font-size: 14.5px; line-height: 1.35; }
 .offers .rank { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-style: normal; font-weight: 700; font-size: 13px; }
 .offers li.on .rank { background: var(--primary); color: #fff; }
