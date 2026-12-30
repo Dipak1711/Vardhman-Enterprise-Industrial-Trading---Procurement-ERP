@@ -21,7 +21,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: { key: string; cel
 }
 
 export function OrderDetail() {
-  const { db, run, can, confirm } = useApp()
+  const { db, run, can, canEdit, confirm } = useApp()
   const { id } = useParams()
   const nav = useNavigate()
   const remove = useRemove()
@@ -43,7 +43,7 @@ export function OrderDetail() {
   const dcs = db.dispatches.filter((d) => d.salesOrderId === so.id && d.status !== 'Cancelled')
   const invoices = db.invoices.filter((i) => i.salesOrderId === so.id && !i.cancelled)
   const quotation = A.byId(db.quotations, so.quotationId)
-  const sales = can('quotations'), live = so.approved && !so.cancelled
+  const sales = canEdit('quotations'), live = so.approved && !so.cancelled
 
   const needPR = progress.some((p) => !prs.some((r) => r.soItemId === p.item.id) && p.onPO < p.ordered)
   const openPrs = prs.filter((r) => prStatus(db, r) === 'Open')
@@ -56,7 +56,7 @@ export function OrderDetail() {
   const payments = orderReceipts(db, so.id)
   const paid = sum(payments, (r) => r.amount), balance = round(total - paid)
   const unpaid = invoices.filter((i) => invoiceInfo(db, i).outstanding > 0)
-  const canInvoice = can('invoices') || sales
+  const canInvoice = canEdit('invoices') || sales
 
   const go = (tab: string) => setParams({ tab }, { replace: true })
   const makePOs = () => { if (run((d) => A.orderFromSuppliers(d, so.id), 'Purchase order created')) go('purchase') }
@@ -68,16 +68,16 @@ export function OrderDetail() {
     const btn = (label: string, icon: ReactNode, onClick: () => void) => <Button variant="primary" icon={icon} onClick={onClick}>{label}</Button>
     if (so.cancelled) return { title: 'Order cancelled', text: 'No further action. The record is kept for history.', done: true }
     if (!so.approved) return { title: 'Approve the order', text: 'Purchasing can start after approval.', action: sales && btn('Approve order', <Check size={14} />, () => run((d) => A.approveOrder(d, so.id), 'Order approved')) }
-    if (toBuy) return { title: 'Create purchase orders', text: 'Buy the material for this order. One purchase order is made per supplier.', action: can('purchase-orders') && btn('Create purchase orders', <ShoppingCart size={14} />, makePOs) }
-    if (awaiting.length) return { title: 'Receive material', text: 'Check the quantities that arrived and save once.', action: can('grn') && btn('Record material receipt', <PackageCheck size={14} />, () => setReceive(true)) }
-    if (openJobs.length) return { title: 'Complete job work', text: `${openJobs[0].code} (${openJobs[0].process}) is ${openJobs[0].status.toLowerCase()}.`, action: can('jobwork') && btn('Update job work', <Wrench size={14} />, () => setJob({ ...openJobs[0] })) }
-    if (pending.length && inStock) return { title: 'Dispatch material', text: 'Material is in stock and ready to send.', action: can('dispatch') && btn('Create dispatch', <Truck size={14} />, () => setDispatch(true)) }
-    if (pending.length) return { title: 'Buy more material', text: 'The pending products are not in stock.', action: can('purchase-orders') && btn('New purchase order', <ShoppingCart size={14} />, () => nav('/purchase-orders/new')) }
-    if (toInvoice && canInvoice && !paid && can('receipts')) return { title: 'Record payment', text: 'Record the money received, then generate the invoice. If the customer will pay later, generate the invoice now.', action: <>{btn('Record payment', <IndianRupee size={14} />, () => setEarly(true))}<Button onClick={invoice}>Generate invoice</Button></> }
+    if (toBuy) return { title: 'Create purchase orders', text: 'Buy the material for this order. One purchase order is made per supplier.', action: canEdit('purchase-orders') && btn('Create purchase orders', <ShoppingCart size={14} />, makePOs) }
+    if (awaiting.length) return { title: 'Receive material', text: 'Check the quantities that arrived and save once.', action: canEdit('grn') && btn('Record material receipt', <PackageCheck size={14} />, () => setReceive(true)) }
+    if (openJobs.length) return { title: 'Complete job work', text: `${openJobs[0].code} (${openJobs[0].process}) is ${openJobs[0].status.toLowerCase()}.`, action: canEdit('jobwork') && btn('Update job work', <Wrench size={14} />, () => setJob({ ...openJobs[0] })) }
+    if (pending.length && inStock) return { title: 'Dispatch material', text: 'Material is in stock and ready to send.', action: canEdit('dispatch') && btn('Create dispatch', <Truck size={14} />, () => setDispatch(true)) }
+    if (pending.length) return { title: 'Buy more material', text: 'The pending products are not in stock.', action: canEdit('purchase-orders') && btn('New purchase order', <ShoppingCart size={14} />, () => nav('/purchase-orders/new')) }
+    if (toInvoice && canInvoice && !paid && canEdit('receipts')) return { title: 'Record payment', text: 'Record the money received, then generate the invoice. If the customer will pay later, generate the invoice now.', action: <>{btn('Record payment', <IndianRupee size={14} />, () => setEarly(true))}<Button onClick={invoice}>Generate invoice</Button></> }
     if (toInvoice && canInvoice) return { title: 'Generate the sales invoice', text: paid ? `${inr(paid)} received. It will show on the invoice.` : 'Make the invoice to send with the material.', action: btn('Generate invoice', <IndianRupee size={14} />, invoice) }
-    if (moving.length) return { title: 'Confirm delivery', text: `${moving[0].code} is ${moving[0].status.toLowerCase()}.`, action: can('dispatch') && btn('Mark delivered', <Check size={14} />, () => deliver(moving[0].id)) }
+    if (moving.length) return { title: 'Confirm delivery', text: `${moving[0].code} is ${moving[0].status.toLowerCase()}.`, action: canEdit('dispatch') && btn('Mark delivered', <Check size={14} />, () => deliver(moving[0].id)) }
     if (toInvoice) return { title: 'Invoice pending', text: 'Accounts or Sales has to generate the invoice.' }
-    if (unpaid.length) return { title: 'Collect payment', text: `${inr(sum(unpaid, (i) => invoiceInfo(db, i).outstanding))} outstanding.`, action: can('receipts') && btn('Record payment', <IndianRupee size={14} />, () => setPay(unpaid[0].id)) }
+    if (unpaid.length) return { title: 'Collect payment', text: `${inr(sum(unpaid, (i) => invoiceInfo(db, i).outstanding))} outstanding.`, action: canEdit('receipts') && btn('Record payment', <IndianRupee size={14} />, () => setPay(unpaid[0].id)) }
     return { title: 'Order complete', text: 'Delivered, invoiced and paid.', done: true }
   })()
 
@@ -123,8 +123,8 @@ export function OrderDetail() {
         </> },
         { key: 'purchase', label: 'Purchase', count: pos.length, hidden: !can('purchase-orders'), content: () => <>
           <Card title="Purchase orders" flush action={<div className="actions">
-            {live && toBuy && can('purchase-orders') && <Button small variant="primary" onClick={makePOs}>Create purchase orders</Button>}
-            {awaiting.length > 0 && can('grn') && <Button small onClick={() => setReceive(true)}>Receive material</Button>}
+            {live && toBuy && canEdit('purchase-orders') && <Button small variant="primary" onClick={makePOs}>Create purchase orders</Button>}
+            {awaiting.length > 0 && canEdit('grn') && <Button small onClick={() => setReceive(true)}>Receive material</Button>}
             {pos.length > 0 && <DocButton kind="po-list" id={so.id} small label="Print" />}
           </div>}><Table empty="No purchase orders yet." head={['PO', 'Supplier', 'Expected', 'Amount', 'Status']} rows={pos.map((p) => ({ key: p.id, cells: [
             <RLink to={`/purchase-orders/${p.id}`}>{p.code}</RLink>, <RLink to={`/suppliers/${p.supplierId}`}>{sname(db, p.supplierId)}</RLink>, fmtDate(p.expectedDate), inr(poTotals(p).grand), <Badge status={poStatus(db, p)} />,
@@ -133,14 +133,14 @@ export function OrderDetail() {
         { key: 'jobwork', label: 'Job Work', count: jobs.length, hidden: !can('jobwork') || !jobs.length, content: () => <Card title="Processing by outside vendors" flush action={live && pending.length > 0 && <Button small icon={<Plus size={13} />} onClick={() => setJob(blankJob(so.id))}>Create job work</Button>}>
           <Table empty="No job work on this order. Add it only if material needs machining, fabrication or finishing." head={['Job work', 'Product', 'Process', 'Vendor', 'Sent / returned', 'Cost', 'Status', '']} rows={jobs.map((j: JobWork) => ({ key: j.id, cells: [j.code, pname(db, j.productId), j.process, sname(db, j.vendorId), `${j.qty} / ${j.returnedQty}`, inr(j.processCost + j.transportCost), <Badge status={j.status} />, <Button small onClick={() => setJob({ ...j })}>Update</Button>] }))} />
         </Card> },
-        { key: 'dispatch', label: 'Delivery', count: dcs.length, hidden: !can('dispatch') && !can('challans'), content: () => <Card title="Delivery challans" flush action={live && pending.length > 0 && inStock && can('dispatch') && <Button small icon={<Plus size={13} />} onClick={() => setDispatch(true)}>Create dispatch</Button>}>
+        { key: 'dispatch', label: 'Delivery', count: dcs.length, hidden: !can('dispatch') && !can('challans'), content: () => <Card title="Delivery challans" flush action={live && pending.length > 0 && inStock && canEdit('dispatch') && <Button small icon={<Plus size={13} />} onClick={() => setDispatch(true)}>Create dispatch</Button>}>
           <Table empty="Nothing dispatched yet." head={['Challan', 'Date', 'Items', 'Transporter', 'Status', '']} rows={dcs.map((d) => ({ key: d.id, cells: [<RLink to={`/challans/${d.id}`}>{d.code}</RLink>, fmtDate(d.date), d.items.map((i) => `${i.qty} × ${pname(db, i.productId)}`).join(', '), `${d.transporter} ${d.lrNo}`, <Badge status={d.status} />,
-            <div className="row-actions">{d.status !== 'Delivered' && can('dispatch') && <Button small onClick={() => deliver(d.id)}>Mark delivered</Button>}<DocButton kind="challan" id={d.id} small label="Print" /></div>] }))} />
+            <div className="row-actions">{d.status !== 'Delivered' && canEdit('dispatch') && <Button small onClick={() => deliver(d.id)}>Mark delivered</Button>}<DocButton kind="challan" id={d.id} small label="Print" /></div>] }))} />
         </Card> },
-        { key: 'invoice', label: 'Invoice & Payment', count: invoices.length, hidden: !canInvoice, content: () => <><Card title="Invoices" flush action={toInvoice && <Button small variant="primary" onClick={invoice}>Generate invoice</Button>}>
-          <Table empty="No invoice yet. Invoices are raised from dispatched material." head={['Invoice', 'Date', 'Due', 'Amount', 'Outstanding', 'Status', '']} rows={invoices.map((i) => { const x = invoiceInfo(db, i); return { key: i.id, cells: [<RLink to={`/invoices/${i.id}`}>{i.code}</RLink>, fmtDate(i.date), fmtDate(i.dueDate), inr(x.total), inr(x.outstanding), <Badge status={x.status} />, <div className="row-actions">{x.outstanding > 0 && can('receipts') && <Button small onClick={() => setPay(i.id)}>Record payment</Button>}<DocButton kind="invoice" id={i.id} small label="Print" /></div>] } })} />
+        { key: 'invoice', label: 'Invoice & Payment', count: invoices.length, hidden: !(can('invoices') || can('quotations')), content: () => <><Card title="Invoices" flush action={toInvoice && <Button small variant="primary" onClick={invoice}>Generate invoice</Button>}>
+          <Table empty="No invoice yet. Invoices are raised from dispatched material." head={['Invoice', 'Date', 'Due', 'Amount', 'Outstanding', 'Status', '']} rows={invoices.map((i) => { const x = invoiceInfo(db, i); return { key: i.id, cells: [<RLink to={`/invoices/${i.id}`}>{i.code}</RLink>, fmtDate(i.date), fmtDate(i.dueDate), inr(x.total), inr(x.outstanding), <Badge status={x.status} />, <div className="row-actions">{x.outstanding > 0 && canEdit('receipts') && <Button small onClick={() => setPay(i.id)}>Record payment</Button>}<DocButton kind="invoice" id={i.id} small label="Print" /></div>] } })} />
         </Card>
-          {(invoices.length > 0 || payments.length > 0 || live) && <Card title="Payments received" flush action={live && can('receipts') && !unpaid.length && balance > 0 && <Button small onClick={() => setEarly(true)}>Record payment</Button>}>
+          {(invoices.length > 0 || payments.length > 0 || live) && <Card title="Payments received" flush action={live && canEdit('receipts') && !unpaid.length && balance > 0 && <Button small onClick={() => setEarly(true)}>Record payment</Button>}>
             <Table empty="No payment received yet." head={['Receipt', 'Date', 'Invoice', 'Mode', 'Amount', '']} rows={payments.map((r) => ({ key: r.id, cells: [r.code, fmtDate(r.date), A.byId(db.invoices, r.invoiceId)?.code || 'Before invoice', `${r.mode} ${r.reference}`, inr(r.amount), can('receipts') && <DocButton kind="receipt" id={r.id} small label="Print" />] }))} />
           </Card>}
         </> },

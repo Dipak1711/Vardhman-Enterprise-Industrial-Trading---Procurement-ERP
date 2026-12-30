@@ -14,6 +14,7 @@ import { GST_RATES, productOptions } from '../ui/lines'
 import { cname, ename, FollowUpModal, INDUSTRIES, LEAD_SOURCES, LEAD_STATUSES, MasterPage, pname, PRIORITIES, salesOptions, saveMaster, sname, UNITS, useRemove, ReceiptModal, PayModal } from './common'
 import { citiesOf, COUNTRIES, placed, statesOf } from '../data/places'
 import { blankQuote, SupplierQuoteModal } from './supplier-quotes'
+import { LISTS } from '../domain/lists'
 
 export const NotFound = () => <Card><Empty text="This record was not found. It may have been deleted or demo data was reset." /></Card>
 
@@ -129,7 +130,7 @@ export function Customers() {
 }
 
 export function CustomerDetail() {
-  const { db, run, can } = useApp()
+  const { db, run, can, canEdit } = useApp()
   const { id } = useParams()
   const nav = useNavigate()
   const remove = useRemove()
@@ -145,7 +146,7 @@ export function CustomerDetail() {
   return (
     <>
       <PageHeader title={c.company} status={c.status} subtitle={`${c.code} · ${c.city}, ${c.state}`} actions={<>
-        {can('quotations') && <Link className="btn primary" to={`/quotations/new?customer=${c.id}`}><FilePlus size={14} />New quotation</Link>}
+        {canEdit('quotations') && <Link className="btn primary" to={`/quotations/new?customer=${c.id}`}><FilePlus size={14} />New quotation</Link>}
         <Button icon={<Plus size={14} />} onClick={() => setFollow(true)}>Follow-up</Button>
         <Button icon={<Pencil size={14} />} onClick={() => setEdit(true)}>Edit</Button>
         <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('customers', c.id, 'customer', () => nav('/customers'))}>Delete</Button>
@@ -176,7 +177,7 @@ export function CustomerDetail() {
 }
 
 /* ---------- suppliers ---------- */
-const SUPPLIER_CATEGORIES = ['Mechanical', 'Electrical', 'Automation', 'Civil', 'Consumables', 'Safety', 'Tools', 'Machinery', 'General', 'Job Work']
+const SUPPLIER_CATEGORIES = LISTS.supplierCategories
 const supplierFields = (db: DB): Field[] => [
   { key: 'company', label: 'Company name', required: true, section: 'Company' },
   { key: 'contact', label: 'Contact person', required: true, section: 'Company' },
@@ -225,7 +226,7 @@ export function Suppliers() {
 }
 
 export function SupplierDetail() {
-  const { db, run, cost, can } = useApp()
+  const { db, run, cost, can, canEdit } = useApp()
   const { id } = useParams()
   const nav = useNavigate()
   const remove = useRemove()
@@ -241,8 +242,8 @@ export function SupplierDetail() {
   return (
     <>
       <PageHeader title={s.company} status={s.status} subtitle={`${s.code} · ${s.category} · ${s.city}`} actions={<>
-        {can('supplier-quotes') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => setQuote(blankQuote({ supplierId: s.id, paymentTerms: s.paymentTerms }))}>Add quotation</Button>}
-        {can('purchase-orders') && <Link className="btn" to={`/purchase-orders/new?supplier=${s.id}`}><ShoppingCart size={14} />New PO</Link>}
+        {canEdit('supplier-quotes') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => setQuote(blankQuote({ supplierId: s.id, paymentTerms: s.paymentTerms }))}>Add quotation</Button>}
+        {canEdit('purchase-orders') && <Link className="btn" to={`/purchase-orders/new?supplier=${s.id}`}><ShoppingCart size={14} />New PO</Link>}
         <Button icon={<Pencil size={14} />} onClick={() => setEdit(true)}>Edit</Button>
         <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('suppliers', s.id, 'supplier', () => nav('/suppliers'))}>Delete</Button>
       </>} />

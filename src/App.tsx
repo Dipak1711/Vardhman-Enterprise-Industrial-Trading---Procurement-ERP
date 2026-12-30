@@ -14,7 +14,7 @@ import { BillDetail, Bills, GrnDetail, Grns, PODetail, POEditor, PurchaseOrders,
 import { ChallanDetail, Challans, DispatchBoard, Inventory, JobWorkPage, Movements, Tracking } from './pages/operations'
 import { DueDates, Expenses, Payables, Receipts, Receivables } from './pages/finance'
 import { Reports } from './pages/reports'
-import { Backup, CompanySettings, DocumentSettings, Roles } from './pages/admin'
+import { AccessControl, Backup, CompanySettings, DocumentSettings, DropdownLists } from './pages/admin'
 
 const ROUTES: [string, ReactNode][] = [
   ['/', <Dashboard />],
@@ -37,7 +37,7 @@ const ROUTES: [string, ReactNode][] = [
   ['/challans', <Challans />], ['/challans/:id', <ChallanDetail />],
   ['/receivables', <Receivables />], ['/payables', <Payables />], ['/receipts', <Receipts />], ['/payment-followups', <FollowUps kind="Payment" />], ['/due-dates', <DueDates />], ['/expenses', <Expenses />],
   ['/reports', <Reports />], ['/reports/:key', <Reports />],
-  ['/employees', <Employees />], ['/roles', <Roles />], ['/settings', <CompanySettings />], ['/document-settings', <DocumentSettings />], ['/backup', <Backup />],
+  ['/employees', <Employees />], ['/access', <AccessControl />], ['/lists', <DropdownLists />], ['/settings', <CompanySettings />], ['/document-settings', <DocumentSettings />], ['/backup', <Backup />],
 ]
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
@@ -59,13 +59,13 @@ const stable = (search: string) => {
 }
 
 function Pages() {
-  const { can, user } = useApp()
+  const { can, canEdit, user } = useApp()
   const location = useLocation()
   if (!user) return <Login />
   // Old bookmarks to the removed inquiry and comparison screens.
   if (/^\/(inquiries|compare|requisitions|demo-data)(\/|$)/.test(location.pathname)) return <Navigate to="/" replace />
   const key = location.pathname.split('/')[1] || 'dashboard'
-  const denied = !can(key) || (user.role !== 'Owner' && user.role !== 'Sales' && /^\/orders\/(new|[^/]+\/edit)/.test(location.pathname))
+  const denied = !can(key) || (!canEdit(key) && /\/(new|edit)$/.test(location.pathname)) || (user.role !== 'Owner' && user.role !== 'Sales' && /^\/orders\/(new|[^/]+\/edit)/.test(location.pathname))
   return (
     <Layout>
       <ErrorBoundary key={location.pathname}>

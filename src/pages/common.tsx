@@ -9,15 +9,16 @@ import { useApp } from '../app/store'
 import { Button, PageHeader, type Option } from '../ui/ui'
 import { DataTable, type Column, type Filter } from '../ui/table'
 import { FormModal, type Field, type Values } from '../ui/form'
+import { LISTS, usual } from '../domain/lists'
 
-export const INDUSTRIES = ['Chemicals', 'Pharmaceuticals', 'Automotive', 'Sugar', 'Construction', 'Cement', 'Food Processing', 'Textiles', 'Power', 'Packaging', 'Steel', 'Paper', 'Ceramics', 'Dairy', 'Plastics', 'Marine', 'Logistics', 'Renewable Energy', 'Cold Storage', 'Other']
-export const UNITS = ['Nos', 'Set', 'Mtr', 'Kg', 'Ton', 'Ltr', 'Box', 'Bag', 'Drum', 'Pair', 'Roll', 'Sqm', 'Lot']
+export const INDUSTRIES = LISTS.industries
+export const UNITS = LISTS.units
 export const PRIORITIES = ['High', 'Medium', 'Low']
-export const LEAD_SOURCES = ['Website', 'Referral', 'IndiaMART', 'Exhibition', 'Cold Call', 'LinkedIn', 'Visit', 'Existing Customer', 'Other']
+export const LEAD_SOURCES = LISTS.leadSources
 export const LEAD_STATUSES = ['New', 'Contacted', 'Qualified', 'Inquiry Received', 'Quotation Submitted', 'Negotiation', 'Converted', 'Lost']
-export const PAY_MODES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Cheque', 'Cash', 'Demand Draft']
-export const LOCATIONS = ['Main Store', 'Bhiwandi Warehouse', 'Site Yard']
-export const PROCESS_TYPES = ['Machining', 'Fabrication', 'Cutting', 'Grinding', 'Coating', 'Finishing', 'Other']
+export const PAY_MODES = LISTS.payModes
+export const LOCATIONS = LISTS.locations
+export const PROCESS_TYPES = LISTS.processTypes
 export const JOB_STATUSES = ['Pending', 'Material Sent', 'Processing', 'Partially Completed', 'Completed', 'Material Received']
 
 export const cname = (db: DB, id?: string) => A.byId(db.customers, id)?.company || '—'
@@ -47,7 +48,7 @@ export function ReceiptModal({ invoiceId, orderId, onClose }: { invoiceId?: stri
   const so = A.byId(db.orders, orderId)
   const value = so ? docTotals(so).grand : 0, got = so ? sum(orderReceipts(db, so.id), (r) => r.amount) : 0
   return <FormModal title="Record customer payment" fields={so ? fields.filter((f) => f.key !== 'invoiceId') : fields} onClose={onClose} submitLabel="Record payment"
-    initial={{ invoiceId: invoiceId || '', salesOrderId: orderId || '', date: today(), mode: 'NEFT', amount: so ? round(value - got) : inv ? invoiceInfo(db, inv).outstanding : '', reference: '', notes: '' }}
+    initial={{ invoiceId: invoiceId || '', salesOrderId: orderId || '', date: today(), mode: usual('payModes', 'NEFT'), amount: so ? round(value - got) : inv ? invoiceInfo(db, inv).outstanding : '', reference: '', notes: '' }}
     intro={(v) => { if (so) return <div className="note">{so.code} · Order {inr(value)} · Received {inr(got)} · <b>Balance {inr(round(value - got))}</b></div>; const i = A.byId(db.invoices, v.invoiceId); if (!i) return null; const x = invoiceInfo(db, i); return <div className="note">Invoice {inr(x.total)} · Received {inr(x.received)} · <b>Outstanding {inr(x.outstanding)}</b></div> }}
     onSubmit={(v) => !!run((d) => A.receivePayment(d, v as any), 'Payment recorded')} />
 }
@@ -65,7 +66,7 @@ export function PayModal({ billId, onClose }: { billId?: string; onClose: () => 
     { key: 'notes', label: 'Notes', type: 'textarea' },
   ]
   return <FormModal title="Record supplier payment" fields={fields} onClose={onClose} submitLabel="Record payment"
-    initial={{ billId: billId || '', date: today(), mode: 'NEFT', amount: bill ? billInfo(db, bill).outstanding : '', reference: '', notes: '' }}
+    initial={{ billId: billId || '', date: today(), mode: usual('payModes', 'NEFT'), amount: bill ? billInfo(db, bill).outstanding : '', reference: '', notes: '' }}
     onSubmit={(v) => !!run((d) => A.paySupplier(d, v as any), 'Supplier payment recorded')} />
 }
 
@@ -79,14 +80,14 @@ export function FollowUpModal({ record, preset, onClose }: { record?: FollowUp; 
       : [{ key: 'customerId', label: 'Customer', type: 'search', options: customerOptions(db), show: (v: Values) => !v.leadId } as Field,
         { key: 'leadId', label: 'Lead', type: 'search', options: db.leads.map((l) => ({ value: l.id, label: l.company, sub: l.code })), show: (v: Values) => !v.customerId } as Field]),
     { key: 'date', label: 'Contacted on', type: 'date', required: true },
-    { key: 'mode', label: 'Mode', type: 'select', options: ['Phone', 'Email', 'Visit', 'WhatsApp', 'Meeting'], required: true },
+    { key: 'mode', label: 'Mode', type: 'select', options: LISTS.followUpModes, required: true },
     { key: 'nextDate', label: 'Next follow-up date', type: 'date', required: kind === 'Payment' },
     { key: 'assignedId', label: 'Assigned to', type: 'select', options: employeeOptions(db), required: true },
     { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Open', 'Done'], required: true },
     { key: 'notes', label: 'Discussion notes', type: 'textarea', required: true },
   ]
-  const initial = record || { kind, date: today(), mode: 'Phone', nextDate: '', assignedId: user?.id, priority: 'Medium', status: 'Open', notes: '', customerId: '', leadId: '', invoiceId: '', ...preset }
+  const initial = record || { kind, date: today(), mode: usual('followUpModes', 'Phone'), nextDate: '', assignedId: user?.id, priority: 'Medium', status: 'Open', notes: '', customerId: '', leadId: '', invoiceId: '', ...preset }
   return <FormModal title={record ? 'Update follow-up' : `Add ${kind === 'Payment' ? 'payment ' : ''}follow-up`} fields={fields} initial={initial} onClose={onClose}
     onSubmit={(v) => !!run((d) => {
       const rec = { ...v, id: record?.id || A.uid(), kind } as FollowUp

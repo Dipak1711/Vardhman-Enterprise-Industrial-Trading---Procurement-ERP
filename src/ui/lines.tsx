@@ -4,10 +4,11 @@ import type { DB, Line } from '../data/types'
 import { uid } from '../domain/actions'
 import { docTotals, inr, lineAmounts, OTHER_GST } from '../domain/calc'
 import { Button, SearchSelect } from './ui'
+import { LISTS, usual } from '../domain/lists'
 
 export const productOptions = (db: DB, includeInactive = false) =>
   db.products.filter((p) => includeInactive || p.status === 'Active').map((p) => ({ value: p.id, label: p.name, sub: `${p.code} · ${p.brand} · ${p.partNo} · ${p.model} · ${p.specs}` }))
-export const GST_RATES = [0, 5, 12, 18, 28]
+export const GST_RATES = LISTS.gstRates
 
 export function LineEditor({ db, lines, onChange, buying, price, hidePrice, rowAction }: { db: DB; lines: Line[]; onChange: (l: Line[]) => void; buying?: boolean; price?: (productId: string) => Partial<Line>; hidePrice?: boolean; rowAction?: (l: Line) => ReactNode }) {
   const options = productOptions(db)
@@ -15,7 +16,7 @@ export function LineEditor({ db, lines, onChange, buying, price, hidePrice, rowA
   const num = (l: Line, k: 'qty' | 'rate') => (
     <input type="number" min={0} step="any" className="num" value={l[k] || ''} placeholder="0" onChange={(e) => patch(l.id, { [k]: Number(e.target.value) })} />
   )
-  const add = () => onChange([...lines, { id: uid(), productId: '', description: '', unit: 'Nos', qty: 1, rate: 0, discountPct: 0, gstRate: 18, costRate: 0 }])
+  const add = () => onChange([...lines, { id: uid(), productId: '', description: '', unit: usual('units', 'Nos'), qty: 1, rate: 0, discountPct: 0, gstRate: 18, costRate: 0 }])
   return (
     <>
       <div className="table-scroll lines">

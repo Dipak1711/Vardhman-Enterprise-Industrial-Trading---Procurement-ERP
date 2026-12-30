@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, IndianRupee, PackageCheck, Pencil, Plus } from 'lucide-react'
 import type { Line, PurchaseOrder } from '../data/types'
 import * as A from '../domain/actions'
-import { acceptedFor, addDays, billInfo, fmtDate, inr, lineAmounts, orderProgress, PAYMENT_TERMS, poStatus, poTotals, round, TERM_DAYS, today } from '../domain/calc'
+import { acceptedFor, addDays, billInfo, fmtDate, inr, lineAmounts, orderProgress, PAYMENT_TERMS, poStatus, poTotals, round, termDays, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Button, Card, Empty, Info, Modal, PageHeader, RLink, SearchSelect } from '../ui/ui'
 import { DataTable } from '../ui/table'
@@ -13,6 +13,7 @@ import { DocButton } from '../ui/documents'
 import { LineEditor, Totals } from '../ui/lines'
 import { LOCATIONS, orderOptions, PayModal, pname, sname, supplierOptions } from './common'
 import { NotFound } from './masters'
+import { usual } from '../domain/lists'
 
 /* ---------- purchase orders ---------- */
 export function PurchaseOrders() {
@@ -77,7 +78,7 @@ export function POEditor() {
 }
 
 export function PODetail() {
-  const { db, run, confirm, can } = useApp()
+  const { db, run, confirm, canEdit } = useApp()
   const { id } = useParams()
   const [receive, setReceive] = useState(false)
   const po = A.byId(db.purchaseOrders, id)
@@ -89,7 +90,7 @@ export function PODetail() {
     <>
       <PageHeader title={po.code} status={status} subtitle={<><RLink to={`/suppliers/${po.supplierId}`}>{sname(db, po.supplierId)}</RLink> · {fmtDate(po.date)}</>} actions={<>
         <DocButton kind="po" id={po.id} />
-        {po.status === 'Issued' && status !== 'Received' && can('grn') && <Button variant="primary" icon={<PackageCheck size={14} />} onClick={() => setReceive(true)}>Receive material</Button>}
+        {po.status === 'Issued' && status !== 'Received' && canEdit('grn') && <Button variant="primary" icon={<PackageCheck size={14} />} onClick={() => setReceive(true)}>Receive material</Button>}
         {!grns.length && po.status !== 'Cancelled' && <><Link className="btn" to={`/purchase-orders/${po.id}/edit`}><Pencil size={14} />Edit</Link>
           <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Cancel ${po.code}?`, message: 'The order stays on record as cancelled.', label: 'Cancel PO', danger: true, onYes: () => run((d) => A.setPOStatus(d, po.id, 'Cancelled'), 'Purchase order cancelled') })}>Cancel PO</Button></>}
       </>} />
@@ -117,7 +118,7 @@ export function GrnModal({ poId: start, orderId, stay, onClose }: { poId?: strin
   const nav = useNavigate()
   const [poId, setPoId] = useState(start || '')
   const [date, setDate] = useState(today())
-  const [location, setLocation] = useState('Main Store')
+  const [location, setLocation] = useState(usual('locations', 'Main Store'))
   const [remarks, setRemarks] = useState('')
   const [qty, setQty] = useState<Record<string, { received: string; rejected: string }>>({})
   const po = A.byId(db.purchaseOrders, poId)
@@ -176,7 +177,7 @@ export function Grns() {
 }
 
 export function GrnDetail() {
-  const { db, can, run, confirm } = useApp()
+  const { db, canEdit, run, confirm } = useApp()
   const nav = useNavigate()
   const { id } = useParams()
   const [bill, setBill] = useState(false)
@@ -189,7 +190,7 @@ export function GrnDetail() {
       <PageHeader title={g.code} subtitle={<><RLink to={`/suppliers/${g.supplierId}`}>{sname(db, g.supplierId)}</RLink> · <RLink to={`/purchase-orders/${po.id}`}>{po.code}</RLink></>} actions={<>
         <DocButton kind="grn" id={g.id} />
         {!existing && <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Reverse ${g.code}?`, message: 'The received quantity is removed from stock and becomes pending on the purchase order again.', label: 'Reverse receipt', danger: true, onYes: () => { if (run((d) => A.reverseGRN(d, g.id), 'Goods receipt reversed')) nav(`/purchase-orders/${po.id}`) } })}>Reverse receipt</Button>}
-        {!existing && can('bills') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => setBill(true)}>Record purchase bill</Button>}
+        {!existing && canEdit('bills') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => setBill(true)}>Record purchase bill</Button>}
       </>} />
       <Card><Info items={[['Receipt date', fmtDate(g.date)], ['Location', g.location], ['Sales order', po.salesOrderId && <RLink to={`/orders/${po.salesOrderId}`}>{A.byId(db.orders, po.salesOrderId)?.code}</RLink>], ['Purchase bill', existing && <RLink to={`/bills/${existing.id}`}>{existing.code}</RLink>], ['Remarks', g.remarks]]} /></Card>
       <Card flush><table><thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Accepted</th><th className="num">Rejected</th><th className="num">Pending on PO</th></tr></thead>
@@ -207,7 +208,7 @@ function BillModal({ grnId, onClose }: { grnId?: string; onClose: () => void }) 
   const suggest = (id: string, date = today()) => {
     if (!id) return { taxable: '', tax: '', dueDate: addDays(date, 30) }
     const x = A.billFromGRN(db, id)
-    return { taxable: x.taxable, tax: x.tax, dueDate: addDays(date, TERM_DAYS[x.po.paymentTerms] ?? 30) }
+    return { taxable: x.taxable, tax: x.tax, dueDate: addDays(date, termDays(x.po.paymentTerms)) }
   }
   return <FormModal title="Record purchase bill" onClose={onClose} initial={{ grnId: grnId || '', supplierInvoiceNo: '', date: today(), ...suggest(grnId || '') }}
     intro={(v) => v.grnId && <div className="note">Bill total <b>{inr((Number(v.taxable) || 0) + (Number(v.tax) || 0))}</b> · suggested from accepted quantity at PO rates</div>}
@@ -242,7 +243,7 @@ export function Bills() {
 }
 
 export function BillDetail() {
-  const { db, can, run, confirm } = useApp()
+  const { db, canEdit, run, confirm } = useApp()
   const { id } = useParams()
   const [pay, setPay] = useState(false)
   const b = A.byId(db.bills, id)
@@ -253,7 +254,7 @@ export function BillDetail() {
     <>
       <PageHeader title={b.code} status={x.status} subtitle={<><RLink to={`/suppliers/${b.supplierId}`}>{sname(db, b.supplierId)}</RLink> · {b.supplierInvoiceNo}</>} actions={<>
         <DocButton kind="bill" id={b.id} />
-        {x.outstanding > 0 && can('supplier-payments') && <Button variant="primary" icon={<IndianRupee size={14} />} onClick={() => setPay(true)}>Record payment</Button>}
+        {x.outstanding > 0 && canEdit('supplier-payments') && <Button variant="primary" icon={<IndianRupee size={14} />} onClick={() => setPay(true)}>Record payment</Button>}
         {!b.cancelled && !pays.length && <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Cancel ${b.code}?`, message: 'The bill stays on record as cancelled.', label: 'Cancel bill', danger: true, onYes: () => run((d) => { A.byId(d.bills, b.id)!.cancelled = true; A.log(d, `Purchase bill ${b.code} cancelled`, `/bills/${b.id}`) }, 'Bill cancelled') })}>Cancel bill</Button>}
       </>} />
       <div className="stats"><div><span>Bill total</span><b>{inr(x.total)}</b><small>Tax {inr(b.tax)}</small></div><div><span>Paid</span><b className="good">{inr(x.paid)}</b></div><div><span>Outstanding</span><b className={x.outstanding ? 'bad' : ''}>{inr(x.outstanding)}</b></div><div><span>Due date</span><b>{fmtDate(b.dueDate)}</b><small>{x.overdueDays ? `${x.overdueDays} days overdue` : ''}</small></div></div>

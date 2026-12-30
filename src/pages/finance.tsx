@@ -10,6 +10,7 @@ import { Button, Card, Empty, PageHeader, RLink } from '../ui/ui'
 import { DataTable } from '../ui/table'
 import { DocButton } from '../ui/documents'
 import { cname, FollowUpModal, MasterPage, PAY_MODES, PayModal, ReceiptModal, sname } from './common'
+import { LISTS, usual } from '../domain/lists'
 
 export function dueBucket(due: string) {
   const t = today()
@@ -39,7 +40,7 @@ export function PartySummary({ rows, limit }: { rows: Due[]; limit?: number }) {
 }
 
 function Ledger({ side }: { side: 'receivable' | 'payable' }) {
-  const { db, can } = useApp()
+  const { db, canEdit } = useApp()
   const [pay, setPay] = useState<string | null>(null)
   const [follow, setFollow] = useState<string | null>(null)
   const rec = side === 'receivable'
@@ -61,8 +62,8 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
         ]}
         filters={[{ key: 'status', label: 'Status', get: (r) => r.status }, { key: 'due', label: 'Due', get: (r) => r.outstanding > 0 ? [dueBucket(r.dueDate), 'Open'] : 'Settled' }, { key: 'party', label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }]}
         actions={(r) => r.outstanding > 0 ? <>
-          {can(rec ? 'receipts' : 'supplier-payments') && <Button small icon={<IndianRupee size={12} />} onClick={() => setPay(r.id)}>{rec ? 'Receive' : 'Pay'}</Button>}
-          {rec && can('payment-followups') && <Button small onClick={() => setFollow(r.id)}>Follow up</Button>}
+          {canEdit(rec ? 'receipts' : 'supplier-payments') && <Button small icon={<IndianRupee size={12} />} onClick={() => setPay(r.id)}>{rec ? 'Receive' : 'Pay'}</Button>}
+          {rec && canEdit('payment-followups') && <Button small onClick={() => setFollow(r.id)}>Follow up</Button>}
         </> : null} />
       <Card title={rec ? 'Customer-wise outstanding' : 'Supplier-wise outstanding'}><PartySummary rows={rows} /></Card>
       {pay && (rec ? <ReceiptModal invoiceId={pay} onClose={() => setPay(null)} /> : <PayModal billId={pay} onClose={() => setPay(null)} />)}
@@ -113,11 +114,11 @@ export function DueDates() {
 
 export function Expenses() {
   const { db } = useApp()
-  const CATS = ['Transport', 'Loading & Unloading', 'Packing', 'Travel', 'Office', 'Commission', 'Other']
+  const CATS = LISTS.expenseCategories
   const order = (e: Expense) => A.byId(db.orders, e.salesOrderId)?.code || ''
   return <MasterPage<Expense> title="Expense Tracking" collection="expenses" noun="expense" prefix="EXP" rows={db.expenses} date={(e) => e.date}
-    blank={() => ({ date: today(), category: 'Transport', amount: '', salesOrderId: '', mode: 'Bank Transfer', description: '' })}
-    fields={[{ key: 'date', label: 'Date', type: 'date', required: true }, { key: 'category', label: 'Category', type: 'select', options: CATS, required: true }, { key: 'amount', label: 'Amount (₹)', type: 'number', required: true }, { key: 'mode', label: 'Paid by', type: 'select', options: [...PAY_MODES, 'Bank Transfer'], required: true }, { key: 'salesOrderId', label: 'Linked sales order (optional)', type: 'search', options: db.orders.map((o) => ({ value: o.id, label: o.code, sub: cname(db, o.customerId) })) }, { key: 'description', label: 'Description', type: 'textarea', required: true }]}
+    blank={() => ({ date: today(), category: usual('expenseCategories', 'Transport'), amount: '', salesOrderId: '', mode: 'Bank Transfer', description: '' })}
+    fields={[{ key: 'date', label: 'Date', type: 'date', required: true }, { key: 'category', label: 'Category', type: 'select', options: CATS, required: true }, { key: 'amount', label: 'Amount (₹)', type: 'number', required: true }, { key: 'mode', label: 'Paid by', type: 'select', options: [...new Set([...PAY_MODES, 'Bank Transfer'])], required: true }, { key: 'salesOrderId', label: 'Linked sales order (optional)', type: 'search', options: db.orders.map((o) => ({ value: o.id, label: o.code, sub: cname(db, o.customerId) })) }, { key: 'description', label: 'Description', type: 'textarea', required: true }]}
     columns={[{ label: 'Expense', get: (e) => e.code }, { label: 'Date', get: (e) => e.date, type: 'date' }, { label: 'Category', get: (e) => e.category }, { label: 'Description', get: (e) => e.description }, { label: 'Order', get: order, render: (e) => e.salesOrderId ? <RLink to={`/orders/${e.salesOrderId}`}>{order(e)}</RLink> : '—' }, { label: 'Mode', get: (e) => e.mode }, { label: 'Amount', get: (e) => e.amount, type: 'money', total: true }]}
     filters={[{ key: 'category', label: 'Category', get: (e) => e.category }]} />
 }

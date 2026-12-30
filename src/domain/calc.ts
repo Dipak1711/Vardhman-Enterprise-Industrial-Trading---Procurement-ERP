@@ -1,5 +1,6 @@
 /** Pure calculations and derived statuses. Balances, stock and progress are never stored; they are computed here. */
 import type { Bill, Costing, DB, Invoice, Line, PurchaseOrder, Requisition, SalesOrder, SupplierQuote } from '../data/types.ts'
+import { LISTS } from './lists.ts'
 
 export const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 export const sum = <T>(list: T[], f: (x: T) => number) => round(list.reduce((a, x) => a + (f(x) || 0), 0))
@@ -27,7 +28,9 @@ export const inrShort = (n: number) => {
 export const TERM_DAYS: Record<string, number> = {
   'Advance': 0, '50% Advance, 50% on Delivery': 0, 'On Delivery': 0, '7 Days': 7, '15 Days': 15, '30 Days': 30, '45 Days': 45, '60 Days': 60,
 }
-export const PAYMENT_TERMS = Object.keys(TERM_DAYS)
+export const PAYMENT_TERMS = LISTS.paymentTerms
+/** Days until payment is due. A term the Owner added, such as "90 Days", is read from its number. */
+export const termDays = (term: string) => TERM_DAYS[term] ?? Number(/(\d+)\s*days?/i.exec(term)?.[1] ?? 30)
 
 /* ---------- document totals ---------- */
 export const lineAmounts = (l: Line) => {

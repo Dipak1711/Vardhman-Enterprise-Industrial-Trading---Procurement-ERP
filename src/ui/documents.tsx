@@ -207,7 +207,7 @@ export function DocButton({ kind, id, label = 'Print / PDF', small, variant }: {
   const pdf = () => quotation ? downloadQuotationPdf(db, quotation) : downloadPdf(model!)
   return (
     <>
-      <Button small={small} variant={variant} icon={<Printer size={14} />} onClick={() => setOpen(true)}>{label}</Button>
+      <Button className="doc-btn" small={small} variant={variant} icon={<Printer size={14} />} onClick={() => setOpen(true)}>{label}</Button>
       {model && createPortal(
         <div className="doc-overlay">
           <style>{`@page { size: A4 ${model.landscape ? 'landscape' : 'portrait'}; margin: 10mm; }`}</style>

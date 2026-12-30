@@ -161,10 +161,10 @@ export const orderTags = (status: string) => {
 }
 
 export function Orders() {
-  const { db, can } = useApp()
+  const { db, canEdit } = useApp()
   return (
     <>
-      <PageHeader title="Sales Orders" actions={can('quotations') && <Link className="btn primary" to="/orders/new"><Plus size={15} />New sales order</Link>} />
+      <PageHeader title="Sales Orders" actions={canEdit('quotations') && <Link className="btn primary" to="/orders/new"><Plus size={15} />New sales order</Link>} />
       <DataTable name="sales-orders" rows={db.orders} link={(o) => `/orders/${o.id}`} date={(o) => o.date} searchText={(o) => o.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'Order', get: (o) => o.code }, { label: 'Date', get: (o) => o.date, type: 'date' }, { label: 'Customer', get: (o) => cname(db, o.customerId) }, { label: 'Customer PO', hide: true, get: (o) => o.customerPO },
@@ -239,7 +239,7 @@ export function Invoices() {
 }
 
 export function InvoiceDetail() {
-  const { db, run, can, confirm } = useApp()
+  const { db, run, canEdit, confirm } = useApp()
   const { id } = useParams()
   const [pay, setPay] = useState(false)
   const [follow, setFollow] = useState(false)
@@ -253,9 +253,9 @@ export function InvoiceDetail() {
     <>
       <PageHeader title={inv.code} status={x.status} subtitle={<><RLink to={`/customers/${inv.customerId}`}>{cname(db, inv.customerId)}</RLink> · against <RLink to={`/orders/${inv.salesOrderId}`}>{A.byId(db.orders, inv.salesOrderId)?.code}</RLink></>} actions={<>
         <DocButton kind="invoice" id={inv.id} />
-        {x.outstanding > 0 && can('receipts') && <Button variant="primary" icon={<IndianRupee size={14} />} onClick={() => setPay(true)}>Record payment</Button>}
-        {x.outstanding > 0 && can('payment-followups') && <Button icon={<Plus size={14} />} onClick={() => setFollow(true)}>Payment follow-up</Button>}
-        {!inv.cancelled && !receipts.length && can('receipts') && <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Cancel ${inv.code}?`, message: 'The invoice stays on record as cancelled.', label: 'Cancel invoice', danger: true, onYes: () => run((d) => A.cancelInvoice(d, inv.id), 'Invoice cancelled') })}>Cancel invoice</Button>}
+        {x.outstanding > 0 && canEdit('receipts') && <Button variant="primary" icon={<IndianRupee size={14} />} onClick={() => setPay(true)}>Record payment</Button>}
+        {x.outstanding > 0 && canEdit('payment-followups') && <Button icon={<Plus size={14} />} onClick={() => setFollow(true)}>Payment follow-up</Button>}
+        {!inv.cancelled && !receipts.length && canEdit('receipts') && <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Cancel ${inv.code}?`, message: 'The invoice stays on record as cancelled.', label: 'Cancel invoice', danger: true, onYes: () => run((d) => A.cancelInvoice(d, inv.id), 'Invoice cancelled') })}>Cancel invoice</Button>}
       </>} />
       <div className="stats">
         <div><span>Invoice amount</span><b>{inr(x.total)}</b></div><div><span>Received</span><b className="good">{inr(x.received)}</b></div>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard,
-  DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Landmark, LayoutGrid, LogOut, Menu, Package,
+  DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Landmark, LayoutGrid, ListOrdered, LogOut, Menu, Package,
   PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Tags, Truck, UserCog, UserPlus, Users, Wallet, Warehouse, Workflow,
 } from 'lucide-react'
@@ -25,7 +25,7 @@ const ITEM_ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries(
   products: Package, categories: Tags, specifications: SlidersHorizontal, history: History, inventory: Warehouse, movements: ArrowLeftRight,
   jobwork: Cog, machining: Hammer, tracking: Route, dispatch: Truck, challans: FileOutput,
   receivables: HandCoins, payables: Landmark, receipts: Wallet, 'payment-followups': PhoneCall, 'due-dates': CalendarClock, expenses: CreditCard,
-  employees: UserCog, roles: ShieldCheck, settings: Building2, 'document-settings': FileCog, backup: DatabaseBackup,
+  employees: UserCog, access: ShieldCheck, lists: ListOrdered, settings: Building2, 'document-settings': FileCog, backup: DatabaseBackup,
 }).map(([k, Icon]) => [k, <Icon size={16} />]))
 
 function searchIndex(db: DB) {
@@ -90,7 +90,7 @@ function notifications(db: DB) {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { db, user, can, login } = useApp()
+  const { db, user, can, canEdit, login } = useApp()
   const { pathname } = useLocation()
   const [mobile, setMobile] = useState(false)
   const [bell, setBell] = useState(false)
@@ -115,7 +115,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <div className={`shell ${mobile ? 'mobile-open' : ''}`}>
+    <div className={`shell ${mobile ? 'mobile-open' : ''} ${canEdit(first || 'dashboard') ? '' : 'view-only'}`}>
       <aside>
         <Link to="/" className="brand"><i>VE</i><div><b>{db.settings.companyName}</b><small>{db.settings.tagline}</small></div></Link>
         <nav>
@@ -153,6 +153,7 @@ export function Layout({ children }: { children: ReactNode }) {
             {second && <><ChevronRight size={12} /><span className="cap">{recordName}</span></>}
             {third && <><ChevronRight size={12} /><span className="cap">{third}</span></>}
           </div>
+          {!canEdit(first || 'dashboard') && <div className="note">View only</div>}
           {children}
         </main>
       </div>

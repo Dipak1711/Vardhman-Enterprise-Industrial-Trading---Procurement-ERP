@@ -1,5 +1,8 @@
 export type Role = 'Owner' | 'Sales' | 'Purchase' | 'Accounts' | 'Operations'
 
+export type Level = 'hidden' | 'read' | 'write'
+export interface RoleAccess { pages: Record<string, Level>; cost: boolean }
+
 export interface Attachment { name: string; type: string; data: string }
 
 export interface Employee { id: string; code: string; name: string; role: Role; email: string; mobile: string; active: boolean }
@@ -154,6 +157,9 @@ export interface Settings {
   bankName: string; accountNo: string; ifsc: string
   quoteTerms: string; poTerms: string; invoiceTerms: string; deliveryTerms: string; quoteValidDays: number
   defaultMarginPct: number
+  /** Owner's changes to role access and drop-down choices; absent means the built-in ones. */
+  access?: Partial<Record<Role, RoleAccess>>
+  lists?: Partial<Record<string, string[]>>
 }
 
 export interface DB {

@@ -93,7 +93,7 @@ export function priceFrom(db: DB, q: SupplierQuote) {
 export function SupplierOffers({ line, onChoose, onClose }: { line: Line; onChoose: (patch: Partial<Line>) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [])
-  const { db, can } = useApp()
+  const { db, canEdit } = useApp()
   const [fast, setFast] = useState(false)
   const [add, setAdd] = useState(false)
   const offers = offersFor(db, line.productId)
@@ -104,7 +104,7 @@ export function SupplierOffers({ line, onChoose, onClose }: { line: Line; onChoo
   useEffect(() => { if (!line.rate && offers[0]) onChoose(priceFrom(db, offers[0])) }, [line.rate, offers[0]?.id])
   return (
     <div ref={box} className="offers-box"><Card title={`Suppliers for ${pname(db, line.productId)} — ${line.qty} ${line.unit}`} action={<div className="actions">
-      {can('supplier-quotes') && <Button small icon={<Plus size={14} />} onClick={() => setAdd(true)}>Add supplier price</Button>}
+      {canEdit('supplier-quotes') && <Button small icon={<Plus size={14} />} onClick={() => setAdd(true)}>Add supplier price</Button>}
       <Button small onClick={onClose}>Close</Button>
     </div>}>
       {offers.length > 1 && <div className="pill-bar">

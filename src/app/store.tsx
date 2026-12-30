@@ -4,7 +4,8 @@ import type { DB, Employee } from '../data/types'
 import { DB_KEY, Repository, localAdapter } from '../data/storage'
 import { seed } from '../data/seed'
 import { setActor } from '../domain/actions'
-import { allowed, seesCost } from '../domain/permissions'
+import { accessOf, levelOf } from '../domain/permissions'
+import { applyLists } from '../domain/lists'
 
 export const repo = new Repository(localAdapter, seed)
 const USER_KEY = 'vardhman-erp:user'
@@ -14,7 +15,10 @@ interface AppState {
   db: DB
   user?: Employee
   login: (id: string | null) => void
+  /** May open the page. */
   can: (key: string) => boolean
+  /** May also change things on it. */
+  canEdit: (key: string) => boolean
   cost: boolean
   /** Runs a data change atomically. Returns null (and shows the reason) if it fails. */
   run: <T>(change: (d: DB) => T, success?: string) => { value: T } | null
@@ -32,6 +36,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<ConfirmOptions | null>(null)
   const user = db.employees.find((e) => e.id === userId && e.active)
   setActor(user?.name || 'System')
+  applyLists(db.settings.lists)
+  const level = (key: string) => user ? levelOf(db.settings, user.role, key) : 'hidden'
 
   const toast = useCallback((text: string, error = false) => {
     const id = Date.now() + Math.random()
@@ -52,9 +58,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (id) localStorage.setItem(USER_KEY, id); else localStorage.removeItem(USER_KEY)
       setUserId(id)
     },
-    can: (key) => !!user && allowed(user.role, key),
-    cost: !!user && seesCost(user.role),
+    can: (key) => level(key) !== 'hidden',
+    canEdit: (key) => level(key) === 'write',
+    cost: !!user && accessOf(db.settings, user.role).cost,
     run: (change, success) => {
+      // Safety net for read-only pages, whichever button was used.
+      if (level(location.hash.split(/[/?]/)[1] || 'dashboard') === 'read') { toast('View only: your role cannot change this page.', true); return null }
       try {
         const result = repo.transaction(change)
         if (success) toast(success)

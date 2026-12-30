@@ -30,7 +30,7 @@ function Group({ title, icon, metrics }: { title: string; icon: ReactNode; metri
 }
 
 export function Dashboard() {
-  const { db, can, user, cost } = useApp()
+  const { db, can, canEdit, user, cost } = useApp()
   const t = today()
   const money = can('receivables')
   const orders = db.orders.map((o) => ({ o, status: orderStatus(db, o), tags: orderTags(orderStatus(db, o)) }))
@@ -75,7 +75,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${user?.name.split(' ')[0]}`} subtitle={`Business overview as on ${fmtDate(t)}`}
-        actions={actions.filter(([k]) => can(k)).map(([, to, label]) => <Link key={label} to={to} className="btn"><Plus size={14} />{label}</Link>)} />
+        actions={actions.filter(([k]) => canEdit(k)).map(([, to, label]) => <Link key={label} to={to} className="btn"><Plus size={14} />{label}</Link>)} />
       <Tabs tabs={[
         { key: 'today', label: 'Overview', content: () => <>
           <div className="metric-groups">

@@ -1,6 +1,6 @@
 /** Business workflow. Every function mutates a transaction draft and throws a readable Error when a rule is broken. */
 import { COLLECTIONS, type Bill, type Collection, type Costing, type DB, type Dispatch, type Grn, type Inquiry, type Invoice, type JobWork, type Line, type PurchaseOrder, type Quotation, type Receipt, type SalesOrder, type SupplierPayment, type SupplierQuote } from '../data/types.ts'
-import { orderReceipts, prStatus, TERM_DAYS, acceptedFor, addDays, billInfo, costingCalc, docTotals, inr, invoiceInfo, orderProgress, quoteCalc, round, stockAt, today } from './calc.ts'
+import { orderReceipts, prStatus, termDays, acceptedFor, addDays, billInfo, costingCalc, docTotals, inr, invoiceInfo, orderProgress, quoteCalc, round, stockAt, today } from './calc.ts'
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
@@ -474,7 +474,7 @@ export function createInvoice(db: DB, orderId: string, date = today()) {
   const lines = orderProgress(db, so).filter((p) => p.toInvoice > 0).map((p) => ({ ...p.item, id: uid(), soItemId: p.item.id, qty: p.toInvoice }))
   check(lines.length, 'Nothing to invoice: dispatch material first.')
   const inv: Invoice = {
-    id: uid(), code: nextCode(db, 'INV', date), customerId: so.customerId, salesOrderId: so.id, date, dueDate: addDays(date, TERM_DAYS[so.paymentTerms] ?? 30),
+    id: uid(), code: nextCode(db, 'INV', date), customerId: so.customerId, salesOrderId: so.id, date, dueDate: addDays(date, termDays(so.paymentTerms)),
     paymentTerms: so.paymentTerms, items: lines, overallDiscountPct: so.overallDiscountPct,
     otherCharges: db.invoices.some((i) => i.salesOrderId === so.id && !i.cancelled) ? 0 : so.otherCharges, cancelled: false,
   }

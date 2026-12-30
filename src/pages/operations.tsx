@@ -13,6 +13,7 @@ import { DocButton } from '../ui/documents'
 import { productOptions } from '../ui/lines'
 import { cname, JOB_STATUSES, LOCATIONS, orderOptions, pname, PROCESS_TYPES, sname, supplierOptions, useRemove } from './common'
 import { NotFound } from './masters'
+import { usual } from '../domain/lists'
 
 /* ---------- inventory ---------- */
 function StockEntryModal({ type, onClose }: { type: StockEntry['type']; onClose: () => void }) {
@@ -27,7 +28,7 @@ function StockEntryModal({ type, onClose }: { type: StockEntry['type']; onClose:
     { key: 'remarks', label: 'Remarks', type: 'textarea', required: type !== 'Transfer' },
   ]
   const title = { 'Material Issue': 'Issue material', Transfer: 'Transfer stock', 'Adjustment In': 'Add stock (adjustment)', Opening: 'Opening stock' }[type]
-  return <FormModal title={title} fields={fields} onClose={onClose} initial={{ productId: '', qty: '', date: today(), location: 'Main Store', toLocation: '', salesOrderId: '', remarks: '' }}
+  return <FormModal title={title} fields={fields} onClose={onClose} initial={{ productId: '', qty: '', date: today(), location: usual('locations', 'Main Store'), toLocation: '', salesOrderId: '', remarks: '' }}
     intro={(v) => v.productId && <div className="note">In stock at {v.location}: <b>{stockAt(db, v.productId, v.location)}</b></div>}
     onSubmit={(v) => !!run((d) => {
       if (!(v.qty > 0)) throw new Error('Quantity must be greater than zero.')
@@ -79,7 +80,7 @@ export function Movements() {
 }
 
 /* ---------- job work ---------- */
-export const blankJob = (salesOrderId = ''): Values => ({ salesOrderId, productId: '', qty: '', vendorId: '', process: 'Machining', location: 'Main Store', sentDate: today(), expectedDate: addDays(today(), 7), processCost: 0, transportCost: 0, returnedQty: 0, returnDate: '', status: 'Pending', remarks: '' })
+export const blankJob = (salesOrderId = ''): Values => ({ salesOrderId, productId: '', qty: '', vendorId: '', process: usual('processTypes', 'Machining'), location: usual('locations', 'Main Store'), sentDate: today(), expectedDate: addDays(today(), 7), processCost: 0, transportCost: 0, returnedQty: 0, returnDate: '', status: 'Pending', remarks: '' })
 
 /** A new job opens with a running order and one of its products already chosen, preferring material that is in stock. */
 function filledJob(db: DB, job: Values): Values {
@@ -174,7 +175,7 @@ export function DispatchModal({ orderId, stay, onClose }: { orderId?: string; st
   const nav = useNavigate()
   const open = db.orders.filter((o) => o.approved && !o.cancelled && orderProgress(db, o).some((p) => p.pending > 0))
   const address = (id: string) => A.byId(db.orders, id)?.shippingAddress || ''
-  const [f, setF] = useState({ salesOrderId: orderId || '', date: today(), location: 'Main Store', transporter: 'Test Transport', vehicle: '', lrNo: '', address: address(orderId || ''), expectedDate: addDays(today(), 3) })
+  const [f, setF] = useState({ salesOrderId: orderId || '', date: today(), location: usual('locations', 'Main Store'), transporter: 'Test Transport', vehicle: '', lrNo: '', address: address(orderId || ''), expectedDate: addDays(today(), 3) })
   const [qty, setQty] = useState<Record<string, string>>({})
   const so = A.byId(db.orders, f.salesOrderId)
   const lines = so ? orderProgress(db, so).filter((p) => p.pending > 0) : []
