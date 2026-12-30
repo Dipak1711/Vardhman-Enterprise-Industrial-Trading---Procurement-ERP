@@ -48,7 +48,7 @@ export function Inventory() {
   const alerts = (s: (typeof rows)[number]) => s.demand > s.onHand ? 'Short for orders' : s.low ? 'Low stock' : 'OK'
   return (
     <>
-      <PageHeader title="Inventory" subtitle="Stock on hand, reserved for orders and available" actions={<>
+      <PageHeader title="Inventory" actions={<>
         <Button onClick={() => setEntry('Adjustment In')} icon={<Plus size={14} />}>Add stock</Button>
         <Button onClick={() => setEntry('Transfer')}>Transfer</Button>
         <Button variant="primary" onClick={() => setEntry('Material Issue')}>Issue material</Button>
@@ -70,7 +70,7 @@ export function Movements() {
   const { db } = useApp()
   return (
     <>
-      <PageHeader title="Stock Movements" subtitle="Receipts, issues, transfers, job work and dispatches" />
+      <PageHeader title="Stock Movements" />
       <DataTable name="stock-movements" rows={movements(db)} date={(m) => m.date} link={(m) => m.link}
         columns={[{ label: 'Date', get: (m) => m.date, type: 'date' }, { label: 'Product', get: (m) => pname(db, m.productId) }, { label: 'Movement', get: (m) => m.type }, { label: 'Location', get: (m) => m.location }, { label: 'Quantity', get: (m) => m.qty, type: 'number' }, { label: 'Reference', get: (m) => m.ref }]}
         filters={[{ key: 'type', label: 'Movement', get: (m) => m.type }, { key: 'location', label: 'Location', get: (m) => m.location }]} />
@@ -128,7 +128,7 @@ export function JobWorkPage({ machining }: { machining?: boolean }) {
   const late = (j: JobWork) => j.status !== 'Material Received' && j.expectedDate < today() ? 'Overdue' : j.status === 'Material Received' ? 'Closed' : 'Open'
   return (
     <>
-      <PageHeader title={machining ? 'Machining / Fabrication' : 'Job Work / Processing'} subtitle="Material sent to outside vendors, its cost and its return" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blank())}>New job work</Button>} />
+      <PageHeader title={machining ? 'Machining / Fabrication' : 'Job Work / Processing'} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blank())}>New job work</Button>} />
       <DataTable name={machining ? 'machining' : 'job-work'} rows={rows} date={(j) => j.sentDate}
         columns={[
           { label: 'Job work', get: (j) => j.code }, { label: 'Sales order', get: so, render: (j) => <RLink to={`/orders/${j.salesOrderId}`}>{so(j)}</RLink> }, { label: 'Product', get: (j) => pname(db, j.productId) }, { label: 'Process', get: (j) => j.process },
@@ -155,7 +155,7 @@ export function Tracking() {
   const stage = (r: (typeof rows)[number]) => r.delivered >= r.ordered ? 'Delivered' : r.dispatched >= r.ordered ? 'In transit' : r.dispatched > 0 ? 'Partially dispatched' : r.atJob > 0 ? 'At job-work vendor' : r.received >= r.ordered ? 'Ready in store' : r.received > 0 ? 'Partially received' : r.onPO > 0 ? 'Awaiting supplier' : 'To be ordered'
   return (
     <>
-      <PageHeader title="Material Tracking" subtitle="Where every ordered item is right now" />
+      <PageHeader title="Material Tracking" />
       <DataTable name="material-tracking" rows={rows} link={(r) => `/orders/${r.order.id}`}
         columns={[
           { label: 'Sales order', get: (r) => r.order.code }, { label: 'Customer', get: (r) => cname(db, r.order.customerId) }, { label: 'Product', get: (r) => pname(db, r.item.productId) },
@@ -212,7 +212,7 @@ export function DispatchBoard() {
   const ready = (r: (typeof rows)[number]) => r.stock >= r.pending ? 'Ready' : r.stock > 0 ? 'Partially available' : 'Awaiting material'
   return (
     <>
-      <PageHeader title="Dispatch" subtitle="Order lines still to be sent to customers" actions={<Button variant="primary" icon={<Truck size={15} />} onClick={() => setOpen('')}>New delivery challan</Button>} />
+      <PageHeader title="Dispatch" actions={<Button variant="primary" icon={<Truck size={15} />} onClick={() => setOpen('')}>New delivery challan</Button>} />
       <DataTable name="pending-dispatch" rows={rows} link={(r) => `/orders/${r.order.id}`} empty="Nothing is waiting to be dispatched."
         columns={[
           { label: 'Sales order', get: (r) => r.order.code }, { label: 'Customer', get: (r) => cname(db, r.order.customerId) }, { label: 'Product', get: (r) => pname(db, r.item.productId) },
@@ -231,7 +231,7 @@ export function Challans() {
   const state = (d: (typeof db.dispatches)[number]) => ['Delivered', 'Cancelled'].includes(d.status) ? 'Closed' : 'Pending delivery'
   return (
     <>
-      <PageHeader title="Delivery Challans" subtitle="Dispatch history and delivery status" actions={<Link className="btn primary" to="/dispatch?new=1"><Plus size={15} />New challan</Link>} />
+      <PageHeader title="Delivery Challans" actions={<Link className="btn primary" to="/dispatch?new=1"><Plus size={15} />New challan</Link>} />
       <DataTable name="delivery-challans" rows={db.dispatches} link={(d) => `/challans/${d.id}`} date={(d) => d.date}
         columns={[
           { label: 'Challan', get: (d) => d.code }, { label: 'Date', get: (d) => d.date, type: 'date' }, { label: 'Customer', get: (d) => cname(db, d.customerId) }, { label: 'Sales order', get: (d) => A.byId(db.orders, d.salesOrderId)?.code || '' },

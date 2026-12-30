@@ -48,7 +48,7 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
   const total = (b: string) => sum(open.filter((r) => dueBucket(r.dueDate) === b), (r) => r.outstanding)
   return (
     <>
-      <PageHeader title={rec ? 'Customer Receivables' : 'Supplier Payables'} subtitle={rec ? 'Money customers owe you' : 'Money you owe suppliers'} />
+      <PageHeader title={rec ? 'Customer Receivables' : 'Supplier Payables'} />
       <div className="stats">
         <div><span>Total outstanding</span><b>{inr(sum(open, (r) => r.outstanding))}</b></div>
         {['Overdue', 'Due today', 'Due this week', 'Upcoming'].map((b) => <div key={b}><span>{b}</span><b className={b === 'Overdue' && total(b) ? 'bad' : ''}>{inr(total(b))}</b></div>)}
@@ -79,7 +79,7 @@ export function Receipts() {
   const [open, setOpen] = useState(!!params.get('new'))
   return (
     <>
-      <PageHeader title="Payment Receipts" subtitle="Money received from customers, including part payments" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record payment</Button>} />
+      <PageHeader title="Payment Receipts" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record payment</Button>} />
       <DataTable name="payment-receipts" rows={db.receipts} date={(r) => r.date} link={(r) => `/invoices/${r.invoiceId}`}
         columns={[
           { label: 'Receipt', get: (r) => r.code }, { label: 'Date', get: (r) => r.date, type: 'date' }, { label: 'Customer', get: (r) => cname(db, r.customerId) }, { label: 'Invoice', get: (r) => A.byId(db.invoices, r.invoiceId)?.code || '' },
@@ -100,7 +100,7 @@ export function DueDates() {
   const rows = [...receivables(db), ...payables(db)].filter((r) => r.outstanding > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   return (
     <>
-      <PageHeader title="Due Date Tracking" subtitle="Everything to collect and pay, oldest first" />
+      <PageHeader title="Due Date Tracking" />
       <div className="stats">{['Overdue', 'Due today', 'Due this week', 'Upcoming'].map((b) => <div key={b}><span>{b}</span>
         <b className="good">{inr(sum(rows.filter((r) => r.kind === 'Receivable' && dueBucket(r.dueDate) === b), (r) => r.outstanding))}</b><small>to collect</small>
         <b className="bad">{inr(sum(rows.filter((r) => r.kind === 'Payable' && dueBucket(r.dueDate) === b), (r) => r.outstanding))}</b><small>to pay</small></div>)}</div>
@@ -115,7 +115,7 @@ export function Expenses() {
   const { db } = useApp()
   const CATS = ['Transport', 'Loading & Unloading', 'Packing', 'Travel', 'Office', 'Commission', 'Other']
   const order = (e: Expense) => A.byId(db.orders, e.salesOrderId)?.code || ''
-  return <MasterPage<Expense> title="Expense Tracking" subtitle="Business and order-related expenses" collection="expenses" noun="expense" prefix="EXP" rows={db.expenses} date={(e) => e.date}
+  return <MasterPage<Expense> title="Expense Tracking" collection="expenses" noun="expense" prefix="EXP" rows={db.expenses} date={(e) => e.date}
     blank={() => ({ date: today(), category: 'Transport', amount: '', salesOrderId: '', mode: 'Bank Transfer', description: '' })}
     fields={[{ key: 'date', label: 'Date', type: 'date', required: true }, { key: 'category', label: 'Category', type: 'select', options: CATS, required: true }, { key: 'amount', label: 'Amount (₹)', type: 'number', required: true }, { key: 'mode', label: 'Paid by', type: 'select', options: [...PAY_MODES, 'Bank Transfer'], required: true }, { key: 'salesOrderId', label: 'Linked sales order (optional)', type: 'search', options: db.orders.map((o) => ({ value: o.id, label: o.code, sub: cname(db, o.customerId) })) }, { key: 'description', label: 'Description', type: 'textarea', required: true }]}
     columns={[{ label: 'Expense', get: (e) => e.code }, { label: 'Date', get: (e) => e.date, type: 'date' }, { label: 'Category', get: (e) => e.category }, { label: 'Description', get: (e) => e.description }, { label: 'Order', get: order, render: (e) => e.salesOrderId ? <RLink to={`/orders/${e.salesOrderId}`}>{order(e)}</RLink> : '—' }, { label: 'Mode', get: (e) => e.mode }, { label: 'Amount', get: (e) => e.amount, type: 'money', total: true }]}

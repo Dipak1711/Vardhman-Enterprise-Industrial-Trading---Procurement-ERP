@@ -14,7 +14,7 @@ export function Roles() {
   const roles: Role[] = ['Owner', 'Sales', 'Purchase', 'Accounts', 'Operations']
   return (
     <>
-      <PageHeader title="Roles & Permissions" subtitle="What each role can open" />
+      <PageHeader title="Roles & Permissions" />
       <div className="note warn">This demo stores everything in your browser. Role restrictions only hide screens and actions; they are <b>demonstration-level security, not production-grade authorization</b>. A live system must enforce permissions on a server.</div>
       <Card flush><div className="table-scroll"><table className="matrix">
         <thead><tr><th>Module</th>{roles.map((r) => <th key={r}>{r}</th>)}</tr></thead>

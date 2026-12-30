@@ -85,7 +85,7 @@ export function Reports() {
   const { rows, columns, filters, date } = report.build(db)
   return (
     <>
-      <PageHeader title="Reports" subtitle="Choose a report, filter it and export to CSV" />
+      <PageHeader title="Reports" />
       <div className="report">
         <nav className="report-list" aria-label="Reports">{REPORTS.map((r) => <Link key={r.key} to={`/reports/${r.key}`} className={r === report ? 'on' : ''}>{r.title}</Link>)}</nav>
         <div>

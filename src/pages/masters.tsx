@@ -46,7 +46,7 @@ const leadFields = (db: DB): Field[] => [
 
 export function Leads() {
   const { db, user } = useApp()
-  return <MasterPage<Lead> title="Leads" subtitle="Prospects and their follow-ups" collection="leads" noun="lead" prefix="LD" dupKey="company" rows={db.leads}
+  return <MasterPage<Lead> title="Leads" collection="leads" noun="lead" prefix="LD" dupKey="company" rows={db.leads}
     link={(r) => `/leads/${r.id}`} fields={leadFields(db)} searchText={(r) => `${r.email} ${r.mobile} ${r.city}`} date={(r) => r.createdAt}
     blank={() => ({ company: '', contact: '', mobile: '', email: '', address: '', city: '', state: 'Maharashtra', country: 'India', industry: '', source: 'Website', salesId: user?.role === 'Sales' ? user.id : '', priority: 'Medium', status: 'New', nextFollowUp: '', notes: '', items: [], createdAt: today() })}
     columns={[
@@ -122,7 +122,7 @@ export function Customers() {
     { label: 'City', get: (r) => r.city }, { label: 'Industry', hide: true, get: (r) => r.industry }, { label: 'Terms', hide: true, get: (r) => r.paymentTerms },
     { label: 'Outstanding', get: (r) => outstandingOf(db, r.id), type: 'money', total: true }, { label: 'Status', get: (r) => r.status, type: 'status' },
   ]
-  return <MasterPage<Customer> title="Customers" subtitle="Central customer database" collection="customers" noun="customer" prefix="CUS" dupKey="company" rows={db.customers}
+  return <MasterPage<Customer> title="Customers" collection="customers" noun="customer" prefix="CUS" dupKey="company" rows={db.customers}
     columns={columns} link={(r) => `/customers/${r.id}`} fields={customerFields(db)} searchText={(r) => `${r.gstin} ${r.email}`}
     filters={[{ key: 'industry', label: 'Industry', get: (r) => r.industry }, { key: 'state', label: 'State', get: (r) => r.state }, { key: 'status', label: 'Status', get: (r) => r.status }]}
     blank={() => ({ company: '', contact: '', mobile: '', email: '', gstin: '', billingAddress: '', shippingAddress: '', city: '', state: 'Maharashtra', country: 'India', industry: '', paymentTerms: '30 Days', creditLimit: 500000, salesId: user && can('leads') ? user.id : '', status: 'Active', notes: '', documents: [] })} />
@@ -218,7 +218,7 @@ export function Suppliers() {
     ...(cost ? [{ label: 'Payable', get: (r: Supplier) => supplierStats(db, r.id).outstanding, type: 'money', total: true } as Column<Supplier>] : []),
     { label: 'Status', get: (r) => r.status, type: 'status' },
   ]
-  return <MasterPage<Supplier> title="Suppliers" subtitle="Manufacturers, stockists, distributors and job-work vendors" collection="suppliers" noun="supplier" prefix="SUP" dupKey="company" rows={db.suppliers}
+  return <MasterPage<Supplier> title="Suppliers" collection="suppliers" noun="supplier" prefix="SUP" dupKey="company" rows={db.suppliers}
     columns={columns} link={(r) => `/suppliers/${r.id}`} fields={supplierFields(db)} searchText={(r) => `${r.gstin} ${r.productIds.map((p) => pname(db, p)).join(' ')}`}
     filters={[{ key: 'category', label: 'Category', get: (r) => r.category }, { key: 'status', label: 'Status', get: (r) => r.status }]}
     blank={() => ({ company: '', contact: '', mobile: '', email: '', address: '', city: '', state: 'Maharashtra', country: 'India', gstin: '', category: '', productIds: [], paymentTerms: '30 Days', bankName: '', accountNo: '', ifsc: '', rating: 4, status: 'Active', notes: '' })} />
@@ -339,10 +339,9 @@ export function Products({ mode = 'master' }: { mode?: 'master' | 'specification
     { label: 'Status', get: (p) => p.status, type: 'status' },
   ]
   const title = { master: 'Product Master', specifications: 'Product Specifications', history: 'Product History' }[mode]
-  const subtitle = { master: 'Every product researched or traded, searchable by name, code, part number or specification', specifications: 'Technical data for quick reference', history: 'Open a product to see past rates, quotations and orders' }[mode]
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blankProduct())}>Add product</Button>} />
+      <PageHeader title={title} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blankProduct())}>Add product</Button>} />
       <DataTable name={`products-${mode}`} rows={db.products} columns={columns} link={(p) => `/products/${p.id}`} searchText={(p) => `${p.code} ${p.partNo} ${p.model} ${p.brand} ${p.manufacturer} ${p.specs} ${p.hsn}`}
         filters={[{ key: 'category', label: 'Category', get: cat }, { key: 'brand', label: 'Brand', get: (p) => p.brand }, { key: 'status', label: 'Status', get: (p) => p.status }]}
         actions={mode === 'history' ? undefined : (p) => <>
@@ -432,14 +431,14 @@ function HistoryRows({ rows }: { rows: { id: string; to: string; code: string; d
 
 export function Categories() {
   const { db } = useApp()
-  return <MasterPage title="Product Categories" subtitle="Editable categories and their subcategories" collection="categories" noun="category" dupKey="name" rows={db.categories}
+  return <MasterPage title="Product Categories" collection="categories" noun="category" dupKey="name" rows={db.categories}
     fields={[{ key: 'name', label: 'Category name', required: true }, { key: 'subcategories', label: 'Subcategories', type: 'textarea', hint: 'Separate with commas' }]} blank={() => ({ name: '', subcategories: '' })}
     columns={[{ label: 'Category', get: (c) => c.name }, { label: 'Subcategories', get: (c) => c.subcategories }, { label: 'Products', get: (c) => db.products.filter((p) => p.categoryId === c.id).length, type: 'number' }]} />
 }
 
 export function Employees() {
   const { db } = useApp()
-  return <MasterPage title="Employees" subtitle="People and their roles. Each active employee signs in with their email and the demo password for their role." collection="employees" noun="employee" prefix="EMP" dupKey="email" rows={db.employees}
+  return <MasterPage title="Employees" collection="employees" noun="employee" prefix="EMP" dupKey="email" rows={db.employees}
     fields={[{ key: 'name', label: 'Name', required: true }, { key: 'role', label: 'Role', type: 'select', options: ['Owner', 'Sales', 'Purchase', 'Accounts', 'Operations'], required: true }, { key: 'email', label: 'Email', type: 'email', required: true }, { key: 'mobile', label: 'Mobile', type: 'tel' }, { key: 'active', label: 'Active', type: 'checkbox' }]}
     blank={() => ({ name: '', role: 'Sales', email: '', mobile: '', active: true })}
     columns={[{ label: 'Code', get: (e) => e.code }, { label: 'Name', get: (e) => e.name }, { label: 'Role', get: (e) => e.role }, { label: 'Email', get: (e) => e.email }, { label: 'Mobile', get: (e) => e.mobile }, { label: 'Status', get: (e) => e.active ? 'Active' : 'Inactive', type: 'status' }]}

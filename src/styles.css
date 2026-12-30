@@ -277,17 +277,6 @@ input.qty { max-width: 110px; }
 .report th { white-space: normal; vertical-align: bottom; }
 .report td { font-size: 12.5px; }
 .report-title { margin-bottom: 10px; } .report-title p { color: var(--muted); font-size: 13px; }
-.timeline.card { padding: 12px 14px; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-.timeline li button { display: block; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
-.timeline li button:disabled { cursor: default; }
-.timeline { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); row-gap: 18px; list-style: none; margin: 0; padding: 0; }
-.timeline li { position: relative; min-width: 0; padding: 30px 8px 0 0; font-size: 12.5px; }
-.timeline li::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; height: 2px; background: var(--line); }
-.timeline li i { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #c9d0dc; }
-.timeline li.done i { background: var(--green); border-color: var(--green); color: #fff; }
-.timeline li.done::before { background: var(--green); }
-.timeline li.part i { border-color: #d79a27; background: var(--amber-soft); }
-.timeline li b { display: block; font-weight: 600; }
 
 .feed { list-style: none; margin: 0; padding: 0; }
 .feed li { padding: 11px 16px; border-bottom: 1px solid #eef0f5; }
@@ -419,3 +408,18 @@ input.qty { max-width: 110px; }
   .sheet tr, .sheet-foot { break-inside: avoid; }
   .sheet-items tfoot { display: table-row-group; }
 }
+
+/* sales order status line */
+.track { display: flex; list-style: none; margin: 0 0 14px; padding: 16px 8px; }
+.track li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #6b7280; }
+.track li + li::before { content: ''; position: absolute; top: 14px; right: calc(50% + 20px); width: calc(100% - 40px); height: 3px; border-radius: 2px; background: #e5e7eb; }
+.track li.done + li::before { background: #15803d; }
+.track i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #d1d5db; font-style: normal; font-weight: 600; font-size: 13px; }
+.track b { font-size: 13px; font-weight: 600; }
+.track small { font-size: 12px; }
+.track .done i { background: #15803d; border-color: #15803d; color: #fff; }
+.track .done b { color: #111827; }
+.track .done small { color: #15803d; }
+.track .now i { background: #1f4e9c; border-color: #1f4e9c; color: #fff; box-shadow: 0 0 0 4px #dbe7fb; }
+.track .now b, .track .now small { color: #1f4e9c; }
+.track .now small { font-weight: 700; }

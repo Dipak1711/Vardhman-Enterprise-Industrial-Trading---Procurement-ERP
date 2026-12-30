@@ -4,14 +4,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, Check, IndianRupee, PackageCheck, Pencil, Plus, ShoppingCart, Trash2, Truck, Wrench } from 'lucide-react'
 import type { JobWork } from '../data/types'
 import * as A from '../domain/actions'
-import { acceptedFor, docTotals, fmtDate, inr, invoiceInfo, orderProgress, orderStatus, poStatus, poTotals, prStatus, round, stockAt, sum } from '../domain/calc'
+import { docTotals, fmtDate, inr, invoiceInfo, orderProgress, orderStatus, poStatus, poTotals, prStatus, stockAt, sum } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Badge, Button, Card, Empty, Info, NextStep, PageHeader, RLink, Tabs } from '../ui/ui'
 import type { Values } from '../ui/form'
-import { DocButton, type DocKind } from '../ui/documents'
-import { Totals } from '../ui/lines'
+import { DocButton } from '../ui/documents'
 import { cname, pname, ReceiptModal, sname, useRemove } from './common'
-import { LineTable } from './sales'
 import { GrnModal } from './procurement'
 import { blankJob, DispatchModal, JobWorkModal } from './operations'
 import { NotFound } from './masters'
@@ -23,7 +21,7 @@ function Table({ head, rows, empty }: { head: string[]; rows: { key: string; cel
 }
 
 export function OrderDetail() {
-  const { db, run, can, cost, confirm } = useApp()
+  const { db, run, can, confirm } = useApp()
   const { id } = useParams()
   const nav = useNavigate()
   const remove = useRemove()
@@ -40,11 +38,9 @@ export function OrderDetail() {
   const total = docTotals(so).grand
   const prs = db.requisitions.filter((r) => r.salesOrderId === so.id && !r.cancelled)
   const pos = db.purchaseOrders.filter((p) => p.salesOrderId === so.id && p.status !== 'Cancelled')
-  const grns = db.grns.filter((g) => pos.some((p) => p.id === g.poId))
   const jobs = db.jobWorks.filter((j) => j.salesOrderId === so.id)
   const dcs = db.dispatches.filter((d) => d.salesOrderId === so.id && d.status !== 'Cancelled')
   const invoices = db.invoices.filter((i) => i.salesOrderId === so.id && !i.cancelled)
-  const receipts = db.receipts.filter((r) => invoices.some((i) => i.id === r.invoiceId))
   const quotation = A.byId(db.quotations, so.quotationId)
   const sales = can('quotations'), live = so.approved && !so.cancelled
 
@@ -83,31 +79,16 @@ export function OrderDetail() {
     return { title: 'Order complete', text: 'Delivered, invoiced and paid.', done: true }
   })()
 
-  const all = (k: 'received' | 'dispatched' | 'delivered' | 'invoiced') => progress.every((p) => p[k] >= p.ordered)
-  const some = (k: 'received' | 'dispatched' | 'delivered' | 'invoiced') => progress.some((p) => p[k] > 0)
-  const state = (done: boolean, partial: boolean) => done ? 'done' : partial ? 'part' : ''
-  const timeline: [string, string, string][] = [
-    ['Order', state(so.approved, true), 'overview'],
-    ['Purchase', state(progress.every((p) => p.onPO >= p.ordered), prs.length + pos.length > 0), 'purchase'],
-    ['Material receipt', state(all('received'), some('received')), 'receipt'],
-    ['Processing', jobs.length ? state(!openJobs.length, true) : '', 'jobwork'],
-    ['Dispatch', state(all('dispatched'), some('dispatched')), 'dispatch'],
-    ['Delivery', state(all('delivered'), some('delivered')), 'dispatch'],
-    ['Invoice', state(all('invoiced'), some('invoiced')), 'invoice'],
-    ['Payment', state(all('invoiced') && !unpaid.length, receipts.length > 0), 'payments'],
+  // where the order is now: the first step that is not finished yet
+  const track: [string, boolean][] = [
+    ['Approved', so.approved],
+    ['Purchased', !(needPR && pending.length) && !openPrs.length && !drafts.length],
+    ['Material received', !awaiting.length && !openJobs.length],
+    ['Delivered', progress.every((p) => p.delivered >= p.ordered)],
+    ['Paid', progress.every((p) => p.invoiced >= p.ordered) && !unpaid.length],
   ]
-
-  const documents: { kind: DocKind; id: string; code: string; type: string; show: boolean }[] = [
-    { kind: 'order', id: so.id, code: so.code, type: 'Sales order', show: true },
-    ...(quotation ? [{ kind: 'quotation' as const, id: quotation.id, code: quotation.code, type: 'Quotation', show: sales }] : []),
-    ...pos.map((p) => ({ kind: 'po' as const, id: p.id, code: p.code, type: 'Purchase order', show: can('purchase-orders') })),
-    ...grns.map((g) => ({ kind: 'grn' as const, id: g.id, code: g.code, type: 'Goods receipt note', show: can('grn') })),
-    ...dcs.map((d) => ({ kind: 'challan' as const, id: d.id, code: d.code, type: 'Delivery challan', show: true })),
-    ...invoices.map((i) => ({ kind: 'invoice' as const, id: i.id, code: i.code, type: 'Sales invoice', show: canInvoice })),
-    ...receipts.map((r) => ({ kind: 'receipt' as const, id: r.id, code: r.code, type: 'Payment receipt', show: can('receipts') })),
-  ]
-  const related = [so.id, so.code, ...pos.map((p) => p.id), ...grns.map((g) => g.id), ...dcs.map((d) => d.id), ...invoices.map((i) => i.id), ...jobs.map((j) => j.code)]
-  const activity = db.activities.filter((a) => related.some((k) => a.link.includes(k) || a.text.includes(k)) && can(a.link.split(/[/?]/)[1] || 'dashboard'))
+  const at = track.findIndex(([, done]) => !done)
+  const now = at < 0 ? track.length : at
 
   return (
     <>
@@ -124,19 +105,20 @@ export function OrderDetail() {
         <div><span>Delivery date</span><b>{fmtDate(so.deliveryDate)}</b></div>
         <div><span>Customer PO</span><b>{so.customerPO}</b></div>
       </div>
-      <ol className="timeline card">{timeline.map(([label, s, tab]) => <li key={label} className={s}><button onClick={() => go(tab)}><i>{s === 'done' && <Check size={12} />}</i><b>{label}</b></button></li>)}</ol>
+      {!so.cancelled && <ol className="track card" aria-label="Order status">{track.map(([label], i) => <li key={label} className={i < now ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}>
+        <i>{i < now ? <Check size={15} /> : i + 1}</i><b>{label}</b><small>{i < now ? 'Done' : i === now ? 'You are here' : 'Pending'}</small>
+      </li>)}</ol>}
       <NextStep title={step.title} text={step.text} done={step.done}>{step.action}</NextStep>
 
-      <Tabs tabs={[
+      <Tabs pick={(asked) => asked === 'receipt' ? 'purchase' : asked === 'payments' ? 'invoice' : asked || 'overview'} tabs={[
         { key: 'overview', label: 'Overview', content: () => <>
-          <Card title="Quantity progress" flush><div className="table-scroll"><table>
-            <thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">On PO</th><th className="num">Received</th><th className="num">Dispatched</th><th className="num">Delivered</th><th className="num">Invoiced</th><th className="num">Pending</th></tr></thead>
-            <tbody>{progress.map((p) => <tr key={p.item.id}><td><RLink to={`/products/${p.item.productId}`}>{pname(db, p.item.productId)}</RLink></td>{[p.ordered, p.onPO, p.received, p.dispatched, p.delivered, p.invoiced, p.pending].map((v, i) => <td key={i} className="num">{v}</td>)}</tr>)}</tbody>
+          <Card title="Products" flush><div className="table-scroll"><table>
+            <thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">Sent</th><th className="num">Pending</th></tr></thead>
+            <tbody>{progress.map((p) => <tr key={p.item.id}><td><RLink to={`/products/${p.item.productId}`}>{pname(db, p.item.productId)}</RLink></td><td className="num">{p.ordered}</td><td className="num">{p.dispatched}</td><td className="num">{p.pending}</td></tr>)}</tbody>
           </table></div></Card>
-          <Card title="Order details"><Info items={[['Quotation', quotation && <RLink to={`/quotations/${quotation.id}`}>{quotation.code}</RLink>], ['Payment terms', so.paymentTerms], ['Shipping address', so.shippingAddress], ['Delivery instructions', so.instructions]]} /></Card>
+          <Card><Info items={([['Quotation', quotation && <RLink to={`/quotations/${quotation.id}`}>{quotation.code}</RLink>], ['Payment terms', so.paymentTerms], ['Shipping address', so.shippingAddress], ['Delivery instructions', so.instructions]] as [string, ReactNode][]).filter(([, v]) => v)} /></Card>
         </> },
-        { key: 'products', label: 'Products', count: so.items.length, content: () => <><Card flush><LineTable items={so.items} /></Card><Card><Totals doc={so} showProfit={cost} /></Card></> },
-        { key: 'purchase', label: 'Purchase & Procurement', count: pos.length, hidden: !can('purchase-orders') && !can('requisitions'), content: () => <>
+        { key: 'purchase', label: 'Purchase', count: pos.length, hidden: !can('purchase-orders') && !can('requisitions'), content: () => <>
           <Card title="Requisitions" flush action={<div className="actions">
             {live && needPR && can('requisitions') && <Button small icon={<Plus size={13} />} onClick={raisePR}>Raise requisitions</Button>}
             {live && openPrs.length > 0 && can('purchase-orders') && <Button small variant="primary" onClick={makePOs}>Create purchase orders</Button>}
@@ -146,30 +128,16 @@ export function OrderDetail() {
             <div className="row-actions">{p.status === 'Draft' && can('purchase-orders') && <Button small onClick={() => issue(p.id)}>Mark issued</Button>}{p.status === 'Issued' && poStatus(db, p) !== 'Received' && can('grn') && <Button small onClick={() => setReceive(p.id)}>Receive</Button>}<DocButton kind="po" id={p.id} small label="Print" /></div>,
           ] }))} /></Card>
         </> },
-        { key: 'receipt', label: 'Material Receipt', count: grns.length, hidden: !can('grn'), content: () => <>
-          {awaiting.length > 0 && <Card title="Still to be received" flush><Table empty="" head={['PO', 'Supplier', 'Product', 'Pending', '']} rows={awaiting.flatMap((p) => p.items.filter((l) => acceptedFor(db, l.id) < l.qty).map((l) => ({ key: l.id, cells: [p.code, sname(db, p.supplierId), pname(db, l.productId), `${round(l.qty - acceptedFor(db, l.id))} ${l.unit}`, <Button small onClick={() => setReceive(p.id)}>Receive</Button>] })))} /></Card>}
-          <Card title="Goods receipts" flush><Table empty="No material received yet." head={['GRN', 'Date', 'Supplier', 'Accepted', 'Rejected', '']} rows={grns.map((g) => ({ key: g.id, cells: [<RLink to={`/grn/${g.id}`}>{g.code}</RLink>, fmtDate(g.date), sname(db, g.supplierId), sum(g.items, (i) => i.accepted), sum(g.items, (i) => i.rejected), <DocButton kind="grn" id={g.id} small label="Print" />] }))} /></Card>
-        </> },
-        { key: 'jobwork', label: 'Job Work', count: jobs.length, hidden: !can('jobwork'), content: () => <Card title="Processing by outside vendors" flush action={live && !all('dispatched') && <Button small icon={<Plus size={13} />} onClick={() => setJob(blankJob(so.id))}>Create job work</Button>}>
+        { key: 'jobwork', label: 'Job Work', count: jobs.length, hidden: !can('jobwork') || !jobs.length, content: () => <Card title="Processing by outside vendors" flush action={live && pending.length > 0 && <Button small icon={<Plus size={13} />} onClick={() => setJob(blankJob(so.id))}>Create job work</Button>}>
           <Table empty="No job work on this order. Add it only if material needs machining, fabrication or finishing." head={['Job work', 'Product', 'Process', 'Vendor', 'Sent / returned', 'Cost', 'Status', '']} rows={jobs.map((j: JobWork) => ({ key: j.id, cells: [j.code, pname(db, j.productId), j.process, sname(db, j.vendorId), `${j.qty} / ${j.returnedQty}`, inr(j.processCost + j.transportCost), <Badge status={j.status} />, <Button small onClick={() => setJob({ ...j })}>Update</Button>] }))} />
         </Card> },
-        { key: 'dispatch', label: 'Dispatch & Delivery', count: dcs.length, hidden: !can('dispatch') && !can('challans'), content: () => <Card title="Delivery challans" flush action={live && pending.length > 0 && inStock && can('dispatch') && <Button small icon={<Plus size={13} />} onClick={() => setDispatch(true)}>Create dispatch</Button>}>
+        { key: 'dispatch', label: 'Delivery', count: dcs.length, hidden: !can('dispatch') && !can('challans'), content: () => <Card title="Delivery challans" flush action={live && pending.length > 0 && inStock && can('dispatch') && <Button small icon={<Plus size={13} />} onClick={() => setDispatch(true)}>Create dispatch</Button>}>
           <Table empty="Nothing dispatched yet." head={['Challan', 'Date', 'Items', 'Transporter', 'Status', '']} rows={dcs.map((d) => ({ key: d.id, cells: [<RLink to={`/challans/${d.id}`}>{d.code}</RLink>, fmtDate(d.date), d.items.map((i) => `${i.qty} × ${pname(db, i.productId)}`).join(', '), `${d.transporter} ${d.lrNo}`, <Badge status={d.status} />,
             <div className="row-actions">{d.status !== 'Delivered' && can('dispatch') && <Button small onClick={() => deliver(d.id)}>Mark delivered</Button>}<DocButton kind="challan" id={d.id} small label="Print" /></div>] }))} />
         </Card> },
-        { key: 'invoice', label: 'Sales Invoice', count: invoices.length, hidden: !canInvoice, content: () => <Card title="Invoices" flush action={toInvoice && <Button small variant="primary" onClick={invoice}>Generate invoice</Button>}>
-          <Table empty="No invoice yet. Invoices are raised from dispatched material." head={['Invoice', 'Date', 'Due', 'Amount', 'Outstanding', 'Status', '']} rows={invoices.map((i) => { const x = invoiceInfo(db, i); return { key: i.id, cells: [<RLink to={`/invoices/${i.id}`}>{i.code}</RLink>, fmtDate(i.date), fmtDate(i.dueDate), inr(x.total), inr(x.outstanding), <Badge status={x.status} />, <DocButton kind="invoice" id={i.id} small label="Print" />] } })} />
+        { key: 'invoice', label: 'Invoice & Payment', count: invoices.length, hidden: !canInvoice, content: () => <Card title="Invoices" flush action={toInvoice && <Button small variant="primary" onClick={invoice}>Generate invoice</Button>}>
+          <Table empty="No invoice yet. Invoices are raised from dispatched material." head={['Invoice', 'Date', 'Due', 'Amount', 'Outstanding', 'Status', '']} rows={invoices.map((i) => { const x = invoiceInfo(db, i); return { key: i.id, cells: [<RLink to={`/invoices/${i.id}`}>{i.code}</RLink>, fmtDate(i.date), fmtDate(i.dueDate), inr(x.total), inr(x.outstanding), <Badge status={x.status} />, <div className="row-actions">{x.outstanding > 0 && can('receipts') && <Button small onClick={() => setPay(i.id)}>Record payment</Button>}<DocButton kind="invoice" id={i.id} small label="Print" /></div>] } })} />
         </Card> },
-        { key: 'payments', label: 'Payments', count: receipts.length, hidden: !can('receipts'), content: () => <>
-          <div className="stats"><div><span>Invoiced</span><b>{inr(sum(invoices, (i) => invoiceInfo(db, i).total))}</b></div><div><span>Received</span><b className="good">{inr(sum(receipts, (r) => r.amount))}</b></div><div><span>Outstanding</span><b className={unpaid.length ? 'bad' : ''}>{inr(sum(unpaid, (i) => invoiceInfo(db, i).outstanding))}</b></div></div>
-          <Card title="Payments received" flush action={unpaid.length > 0 && <Button small variant="primary" onClick={() => setPay(unpaid[0].id)}>Record payment</Button>}>
-            <Table empty="No payment received yet." head={['Receipt', 'Date', 'Invoice', 'Mode', 'Amount', '']} rows={receipts.map((r) => ({ key: r.id, cells: [r.code, fmtDate(r.date), A.byId(db.invoices, r.invoiceId)?.code, `${r.mode} ${r.reference}`, inr(r.amount), <DocButton kind="receipt" id={r.id} small label="Print" />] }))} />
-          </Card>
-        </> },
-        { key: 'documents', label: 'Documents & Activity', content: () => <div className="split">
-          <Card title="Documents" flush><Table empty="No documents." head={['Document', 'Number', '']} rows={documents.filter((d) => d.show).map((d) => ({ key: d.kind + d.id, cells: [d.type, d.code, <DocButton kind={d.kind} id={d.id} small label="Open" />] }))} /></Card>
-          <Card title="Activity" flush>{activity.length ? <ul className="feed">{activity.map((a) => <li key={a.id}><div>{a.text}</div><small>{fmtDate(a.at)} · {a.by}</small></li>)}</ul> : <Empty text="No recent activity." />}</Card>
-        </div> },
       ]} />
       {receive && <GrnModal poId={receive} stay onClose={() => setReceive(null)} />}
       {dispatch && <DispatchModal orderId={so.id} stay onClose={() => setDispatch(false)} />}

@@ -122,7 +122,7 @@ export function saveMaster(d: DB, collection: Collection, values: Values, prefix
 }
 
 export function MasterPage<T extends { id: string }>({ title, subtitle, collection, noun, rows, columns, filters, fields, blank, prefix, dupKey, link, date, searchText, readOnly }: {
-  title: string; subtitle: string; collection: Collection; noun: string; rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; fields: Field[]; blank: () => Values
+  title: string; subtitle?: string; collection: Collection; noun: string; rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; fields: Field[]; blank: () => Values
   prefix?: string; dupKey?: string; link?: (r: T) => string; date?: (r: T) => string; searchText?: (r: T) => string; readOnly?: boolean
 }) {
   const { run } = useApp()

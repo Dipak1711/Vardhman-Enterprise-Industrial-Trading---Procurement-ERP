@@ -27,7 +27,7 @@ export function Requisitions() {
   const needing = db.orders.filter((o) => o.approved && !o.cancelled && orderProgress(db, o).some((p) => p.onPO < p.ordered && !db.requisitions.some((r) => r.soItemId === p.item.id && !r.cancelled)))
   return (
     <>
-      <PageHeader title="Purchase Requisitions" subtitle="What needs to be bought for confirmed orders" actions={<>
+      <PageHeader title="Purchase Requisitions" actions={<>
         <Button icon={<Plus size={15} />} onClick={() => setRaise(true)}>Raise from sales order</Button>
         <Button variant="primary" icon={<ShoppingCart size={15} />} onClick={() => open.length ? makePOs(open.map((r) => r.id)) : toast('There are no open requisitions.', true)}>Create POs for all open ({open.length})</Button>
       </>} />
@@ -61,7 +61,7 @@ export function PurchaseOrders() {
   const delivery = (p: PurchaseOrder) => ['Issued', 'Partially Received'].includes(poStatus(db, p)) ? ['Pending receipt', p.expectedDate < today() ? 'Supplier overdue' : 'Awaiting material'] : ['Other']
   return (
     <>
-      <PageHeader title="Purchase Orders" subtitle="Supplier-wise orders and what is still to be received" actions={<Link className="btn primary" to="/purchase-orders/new"><Plus size={15} />New purchase order</Link>} />
+      <PageHeader title="Purchase Orders" actions={<Link className="btn primary" to="/purchase-orders/new"><Plus size={15} />New purchase order</Link>} />
       <DataTable name="purchase-orders" rows={db.purchaseOrders} link={(p) => `/purchase-orders/${p.id}`} date={(p) => p.date} searchText={(p) => p.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'PO', get: (p) => p.code }, { label: 'Date', hide: true, get: (p) => p.date, type: 'date' }, { label: 'Supplier', get: (p) => sname(db, p.supplierId) }, { label: 'Sales order', hide: true, get: so },
@@ -195,7 +195,7 @@ export function Grns() {
   const [open, setOpen] = useState(!!params.get('new'))
   return (
     <>
-      <PageHeader title="Goods Receipt" subtitle="Material received from suppliers" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Receive material</Button>} />
+      <PageHeader title="Goods Receipt" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Receive material</Button>} />
       <DataTable name="goods-receipts" rows={db.grns} link={(g) => `/grn/${g.id}`} date={(g) => g.date}
         columns={[
           { label: 'GRN', get: (g) => g.code }, { label: 'Date', get: (g) => g.date, type: 'date' }, { label: 'Supplier', get: (g) => sname(db, g.supplierId) }, { label: 'PO', get: (g) => A.byId(db.purchaseOrders, g.poId)?.code || '' },
@@ -261,7 +261,7 @@ export function Bills() {
   const [open, setOpen] = useState(!!params.get('new'))
   return (
     <>
-      <PageHeader title="Purchase Bills" subtitle="Supplier invoices and what is still to be paid" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record bill</Button>} />
+      <PageHeader title="Purchase Bills" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record bill</Button>} />
       <DataTable name="purchase-bills" rows={db.bills} link={(b) => `/bills/${b.id}`} date={(b) => b.date}
         columns={[
           { label: 'Bill', get: (b) => b.code }, { label: 'Supplier invoice', hide: true, get: (b) => b.supplierInvoiceNo }, { label: 'Supplier', get: (b) => sname(db, b.supplierId) }, { label: 'PO', hide: true, get: (b) => A.byId(db.purchaseOrders, b.poId)?.code || '' },

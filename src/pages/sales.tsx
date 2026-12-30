@@ -38,7 +38,7 @@ export function Quotations() {
   const { db } = useApp()
   return (
     <>
-      <PageHeader title="Customer Quotations" subtitle="Draft, submit, revise and convert" actions={<Link className="btn primary" to="/quotations/new"><Plus size={15} />New quotation</Link>} />
+      <PageHeader title="Customer Quotations" actions={<Link className="btn primary" to="/quotations/new"><Plus size={15} />New quotation</Link>} />
       <DataTable name="quotations" rows={db.quotations} link={(q) => `/quotations/${q.id}`} date={(q) => q.date} searchText={(q) => q.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'Quotation', get: (q) => q.code }, { label: 'Date', get: (q) => q.date, type: 'date' }, { label: 'Customer', get: (q) => cname(db, q.customerId) },
@@ -97,7 +97,7 @@ export function QuotationEditor() {
   }
   return (
     <>
-      <PageHeader title={existing ? `Edit ${existing.code}` : 'New quotation'} subtitle="Choose the customer, add products, then save" />
+      <PageHeader title={existing ? `Edit ${existing.code}` : 'New quotation'} />
       <Card><FormFields fields={fields} values={form.values} errors={form.errors} set={form.set} /></Card>
       <Card title="Products"><LineEditor db={db} lines={lines} onChange={setLines} price={(productId) => startingPrice(db, productId)} hidePrice rowAction={cost ? (l) => <div className="compare-cell">
         <Button small variant={l.id === open ? 'primary' : undefined} onClick={() => setOpen(l.id === open ? '' : l.id)}>{l.id === open ? 'Close' : 'Compare'}</Button>
@@ -164,7 +164,7 @@ export function Orders() {
   const { db, can } = useApp()
   return (
     <>
-      <PageHeader title="Sales Orders" subtitle="Confirmed customer orders and their live progress" actions={can('quotations') && <Link className="btn primary" to="/orders/new"><Plus size={15} />New sales order</Link>} />
+      <PageHeader title="Sales Orders" actions={can('quotations') && <Link className="btn primary" to="/orders/new"><Plus size={15} />New sales order</Link>} />
       <DataTable name="sales-orders" rows={db.orders} link={(o) => `/orders/${o.id}`} date={(o) => o.date} searchText={(o) => o.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'Order', get: (o) => o.code }, { label: 'Date', get: (o) => o.date, type: 'date' }, { label: 'Customer', get: (o) => cname(db, o.customerId) }, { label: 'Customer PO', hide: true, get: (o) => o.customerPO },
@@ -222,7 +222,7 @@ export function Invoices() {
   const billable = db.orders.filter((o) => !o.cancelled && orderProgress(db, o).some((p) => p.toInvoice > 0))
   return (
     <>
-      <PageHeader title="Sales Invoices" subtitle="Raised from dispatched material. Demo records, not statutory e-invoices." actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreating(true)}>New invoice</Button>} />
+      <PageHeader title="Sales Invoices" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreating(true)}>New invoice</Button>} />
       <DataTable name="sales-invoices" rows={db.invoices} link={(i) => `/invoices/${i.id}`} date={(i) => i.date}
         columns={[
           { label: 'Invoice', get: (i) => i.code }, { label: 'Date', hide: true, get: (i) => i.date, type: 'date' }, { label: 'Customer', get: (i) => cname(db, i.customerId) }, { label: 'Order', hide: true, get: (i) => A.byId(db.orders, i.salesOrderId)?.code || '' },
@@ -291,7 +291,7 @@ export function FollowUps({ kind }: { kind: 'Sales' | 'Payment' }) {
   </>
   return (
     <>
-      <PageHeader title={kind === 'Payment' ? 'Payment Follow-ups' : 'Customer Follow-ups'} subtitle="In-app reminders only. No email or WhatsApp messages are sent." actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit('new')}>Add follow-up</Button>} />
+      <PageHeader title={kind === 'Payment' ? 'Payment Follow-ups' : 'Customer Follow-ups'} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit('new')}>Add follow-up</Button>} />
       <DataTable name={`${kind.toLowerCase()}-followups`} rows={rows} actions={actions}
         link={kind === 'Payment' ? (f) => `/invoices/${f.invoiceId}` : (f) => f.leadId ? `/leads/${f.leadId}` : `/customers/${f.customerId}`}
         columns={[

@@ -146,7 +146,7 @@ export function SupplierQuotes() {
   const rows = [...db.supplierQuotes].sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code))
   return (
     <>
-      <PageHeader title="Supplier Quotations" subtitle="Every rate received, preserved for future reference" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blankQuote())}>Add quotation</Button>} />
+      <PageHeader title="Supplier Quotations" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(blankQuote())}>Add quotation</Button>} />
       <DataTable name="supplier-quotations" rows={rows} date={(q) => q.date} link={(q) => `/products/${q.productId}?tab=quotes`}
         columns={[
           { label: 'Quotation', get: (q) => q.code }, { label: 'Date', get: (q) => q.date, type: 'date' }, { label: 'Supplier', get: (q) => sname(db, q.supplierId) }, { label: 'Product', get: (q) => pname(db, q.productId) },
