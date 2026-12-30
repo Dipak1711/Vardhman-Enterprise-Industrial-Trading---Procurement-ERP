@@ -1,5 +1,5 @@
 /** Sidebar, top bar (global search, notifications, user) and breadcrumbs. */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard,
@@ -19,13 +19,6 @@ const ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
   'Dashboard': LayoutGrid, 'Sales & CRM': Briefcase, 'Procurement': ShoppingBag, 'Products & Inventory': Boxes,
   'Operations & Delivery': Workflow, 'Finance': BookOpen, 'Reports': BarChart3, 'Settings': Settings,
 }).map(([k, Icon]) => [k, <Icon size={19} />]))
-
-/** One colour per menu section, used by its icons and page titles. */
-const COLORS: Record<string, string> = {
-  'Dashboard': '#2563eb', 'Sales & CRM': '#d9531e', 'Procurement': '#7c3aed', 'Products & Inventory': '#0f8a5f',
-  'Operations & Delivery': '#0782a3', 'Finance': '#b06a00', 'Reports': '#d02670', 'Settings': '#4f46e5',
-}
-const tint = (group = 'Dashboard') => ({ '--side': COLORS[group], '--side-soft': `color-mix(in srgb, ${COLORS[group]} 12%, white)` }) as CSSProperties
 
 const ITEM_ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
   leads: UserPlus, customers: Users, quotations: FileText, orders: ClipboardList, invoices: ReceiptText, followups: BellRing,
@@ -154,7 +147,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="user"><i>{user!.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</i><div><b>{user!.name}</b><small>{user!.role}</small></div></div>
           <button className="icon-btn" aria-label="Sign out" title="Sign out / switch role" onClick={() => login(null)}><LogOut size={18} /></button>
         </header>
-        <main style={tint(current?.group)}>
+        <main>
           <div className="crumbs">
             <Link to="/">Home</Link>
             {current && first && <>{current.group !== current.label && <><ChevronRight size={12} /><span>{current.group}</span></>}<ChevronRight size={12} />{second ? <Link to={current.path}>{current.label}</Link> : <span>{current.label}</span>}</>}

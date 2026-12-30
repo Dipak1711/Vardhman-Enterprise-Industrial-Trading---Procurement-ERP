@@ -38,7 +38,7 @@ export function AccessControl() {
   return (
     <>
       <PageHeader title="Access Control" />
-      <Card>
+      <Card className="access">
         <div className="note"><Lock size={14} /> <b>Owner</b> always has full access and cannot be changed.</div>
         <div className="role-tabs">{EDITABLE_ROLES.map((r) => <button key={r} type="button" className={r === role ? 'on' : ''} onClick={() => setRole(r)}>{r}</button>)}</div>
         <div className="acc-sum">
@@ -109,9 +109,9 @@ function ListEditor({ listKey }: { listKey: ListKey }) {
         <div className="opt-row" key={i}>
           <span>{i + 1}</span>
           <input aria-label={`Choice ${i + 1}`} value={item} disabled={inUse.has(item)} title={inUse.has(item) ? 'Used in saved records' : undefined} onChange={(e) => setItems((l) => l.map((x, k) => k === i ? e.target.value : x))} />
-          <Button small variant="ghost" title="Move up" disabled={i === 0} onClick={() => move(i, -1)} icon={<ArrowUp size={14} />} />
-          <Button small variant="ghost" title="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)} icon={<ArrowDown size={14} />} />
-          <Button small variant="ghost" title={inUse.has(item) ? 'Used in saved records' : 'Remove'} disabled={inUse.has(item) || items.length === 1} onClick={() => setItems((l) => l.filter((_, k) => k !== i))} icon={<Trash2 size={14} />} />
+          <Button small variant="ghost" className="move" title="Move up" disabled={i === 0} onClick={() => move(i, -1)} icon={<ArrowUp size={14} />} />
+          <Button small variant="ghost" className="move" title="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)} icon={<ArrowDown size={14} />} />
+          <Button small variant="ghost" className="remove" title={inUse.has(item) ? 'Used in saved records' : 'Remove'} disabled={inUse.has(item) || items.length === 1} onClick={() => setItems((l) => l.filter((_, k) => k !== i))} icon={<Trash2 size={14} />} />
         </div>
       ))}
       <div className="opt-add"><input type={number ? 'number' : 'text'} placeholder="New choice" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} /><Button icon={<Plus size={14} />} onClick={add}>Add</Button></div>
