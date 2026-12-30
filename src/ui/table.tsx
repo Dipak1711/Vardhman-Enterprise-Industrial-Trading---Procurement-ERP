@@ -7,6 +7,7 @@ import { fmtDate, inr, sum, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { pdfText } from './quotation-sheet'
 import { Badge, Button, Empty, InTab } from './ui'
+import { TableCards } from './table-cards'
 
 export interface Column<T> {
   label: string
@@ -137,7 +138,8 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
   return (
     <>
     {slot && createPortal(exports, slot)}
-    {summary?.({ shown, without: matching, selected: sel, select })}
+    {summary ? summary({ shown, without: matching, selected: sel, select })
+      : !inTab && <TableCards name={name} rows={rows} columns={columns} filters={filters} view={{ shown, without: matching, selected: sel, select }} />}
     <div className="table-card" data-name={name}>
       {heading && <div className="table-head">{heading}{!slot && <div className="actions">{exports}</div>}</div>}
       <div className="toolbar">
