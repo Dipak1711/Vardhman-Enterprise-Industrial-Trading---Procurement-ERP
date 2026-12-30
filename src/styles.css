@@ -557,20 +557,6 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 @keyframes card-rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes bar-grow { from { width: 0; } }
 @media (prefers-reduced-motion: reduce) { .due-cards > button, .due-cards .due-bar span { animation: none; } .due-cards > button:hover { transform: none; } }
-.due-cards.dates { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.due-cards.dates > button { --tone: #e5484d; }
-.due-cards.dates > button:nth-child(2) { --tone: #d9820b; }
-.due-cards.dates > button:nth-child(3) { --tone: #8b5cf6; }
-.due-cards.dates > button:nth-child(4) { --tone: #4361ee; }
-.due-cards strong { display: block; margin-bottom: 8px; font-size: 13.5px; }
-.due-cards .due-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.due-cards .due-line b { margin: 0 0 3px; font-size: 16px; }
-.due-cards .due-line b.good { color: #146c43; }
-.due-cards .due-line b.bad { color: #c62828; }
-/* Green part is money coming in, red part money going out. */
-.due-cards .due-bar.split { background: #e5484d; margin-top: 7px; }
-.due-cards .due-bar.split span { background: #1f9d63; }
-.due-cards.dates .due-bar { margin-top: 7px; }
 .kind { display: inline-block; padding: 2px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .kind.in { background: #e9f8f0; color: #146c43; }
 .kind.out { background: #fdecec; color: #b42318; }
@@ -582,3 +568,19 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .due-cards.modes > button:nth-child(5) { --tone: #d6568a; }
 .kind.mode { background: #eef2f9; color: #34456b; }
 .table-card .row-actions .btn.reverse { background: #fdecec; border-color: #f6caca; color: #b42318; font-weight: 600; }
+.side-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.side-pick button { --tone: #128a55; --soft: #ecf9f2; display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-align: left; cursor: pointer; font: inherit; color: #101828; background: #fff; border: 2px solid #e7eaf1; border-radius: 14px; }
+.side-pick button.out { --tone: #d23b3b; --soft: #fdefef; }
+.side-pick button:hover { border-color: color-mix(in srgb, var(--tone) 40%, white); }
+.side-pick button.on { border-color: var(--tone); background: var(--soft); }
+.side-pick i { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px; background: var(--soft); color: var(--tone); }
+.side-pick .on i { background: var(--tone); color: #fff; }
+.side-pick span { flex: 1; min-width: 0; }
+.side-pick strong { display: block; font-size: 15.5px; }
+.side-pick small { display: block; color: var(--muted); font-size: 12px; }
+.side-pick b { font-size: 22px; color: var(--tone); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.due-cards.when > button { --tone: #e5484d; }
+.due-cards.when > button:nth-child(2) { --tone: #d9820b; }
+.due-cards.when > button:nth-child(3) { --tone: #8b5cf6; }
+.due-cards.when > button:nth-child(4) { --tone: #4361ee; }
+.due-cards.when b { margin-bottom: 0; }

@@ -45,12 +45,14 @@ const csvCell = (v: string | number) => {
   return `"${s.replace(/"/g, '""')}"`
 }
 
-export function DataTable<T extends { id: string }>({ rows, columns, filters = [], date, link: target, actions, name, searchText, empty = 'No records found.', pageSize = 15, heading, summary }: {
+export function DataTable<T extends { id: string }>({ rows, columns, filters = [], date, link: target, actions, name, searchText, empty = 'No records found.', pageSize = 15, heading, summary, title: exportTitle }: {
   rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; date?: (r: T) => string; link?: (r: T) => string; actions?: (r: T) => ReactNode
   name: string; searchText?: (r: T) => string; empty?: string; pageSize?: number
   /** Title shown above the filters. */
   heading?: ReactNode
   summary?: (view: TableView<T>) => ReactNode
+  /** Title printed on the PDF, when the page title does not say which list it is. */
+  title?: string
 }) {
   const [params] = useSearchParams()
   const { can, db } = useApp()
@@ -95,7 +97,7 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
     const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
     const words = name.replace(/^report-/, '').replace(/-/g, ' ').replace(/\b\w/g, (x) => x.toUpperCase())
-    const title = (!heading && slot?.dataset.title) || words
+    const title = exportTitle || (!heading && slot?.dataset.title) || words
     const used = [
       ...filters.filter((f) => sel[f.key]).map((f) => `${f.label}: ${sel[f.key]}`),
       q && `Search: ${q}`, from && `From: ${fmtDate(from)}`, to && `To: ${fmtDate(to)}`,

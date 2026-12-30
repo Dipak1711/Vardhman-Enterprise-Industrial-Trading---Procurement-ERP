@@ -1,7 +1,7 @@
 /** Receivables, payables, receipts, due-date tracking and expenses. */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { IndianRupee, Plus, PhoneCall, AlarmClock, CalendarClock, TrendingUp, TriangleAlert, Wallet, Banknote, Landmark, ScrollText, Smartphone, Undo2 } from 'lucide-react'
+import { IndianRupee, Plus, PhoneCall, AlarmClock, CalendarClock, TrendingUp, TriangleAlert, Wallet, Banknote, Landmark, ScrollText, Smartphone, Undo2, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import type { DB, Expense } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, billInfo, fmtDate, inr, invoiceInfo, sum, today } from '../domain/calc'
@@ -71,7 +71,7 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
           </div>
         )}
         columns={[
-          { label: rec ? 'Invoice' : 'Bill', get: (r) => r.code }, { label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }, { label: rec ? 'Invoice date' : 'Bill date', hide: true, get: (r) => r.date, type: 'date' }, { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.outstanding > 0 && r.overdueDays > 0 && <span className="late">{r.overdueDays} days late</span>}</> },
+          { label: rec ? 'Invoice' : 'Bill', get: (r) => r.code }, { label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }, { label: rec ? 'Invoice date' : 'Bill date', hide: true, get: (r) => r.date, type: 'date' }, { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.outstanding > 0 && r.overdueDays > 0 && <span className="late">{r.overdueDays} day{r.overdueDays === 1 ? '' : 's'} late</span>}</> },
           { label: 'Terms', hide: true, get: (r) => r.terms }, { label: 'Amount', get: (r) => r.total, type: 'money', total: true }, { label: rec ? 'Received' : 'Paid', get: (r) => r.paid, type: 'money', total: true },
           { label: 'Outstanding', get: (r) => r.outstanding, type: 'money', total: true }, { label: 'Days overdue', hide: true, get: (r) => r.overdueDays, type: 'number' }, { label: 'Status', get: (r) => r.status, type: 'status' },
         ]}
@@ -140,36 +140,55 @@ export function Receipts() {
 
 const direction = (r: Due) => r.kind === 'Receivable' ? 'To collect' : 'To pay'
 
+const SIDES = [
+  { type: 'To collect', title: 'Money to collect', who: 'Customers have to pay us', party: 'Customer', noun: 'invoice', Icon: ArrowDownLeft },
+  { type: 'To pay', title: 'Money to pay', who: 'We have to pay suppliers', party: 'Supplier', noun: 'bill', Icon: ArrowUpRight },
+]
+const WHEN = [
+  ['Overdue', 'Due date has passed', TriangleAlert], ['Due today', 'Due date is today', AlarmClock],
+  ['Due this week', 'In the next 7 days', CalendarClock], ['Upcoming', 'After 7 days', TrendingUp],
+] as const
+
 export function DueDates() {
   const { db } = useApp()
-  const rows = [...receivables(db), ...payables(db)].filter((r) => r.outstanding > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const [params, setParams] = useSearchParams()
+  const side = SIDES[params.get('side') === 'pay' ? 1 : 0]
+  const all = [...receivables(db), ...payables(db)].filter((r) => r.outstanding > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const rows = all.filter((r) => direction(r) === side.type)
   return (
     <>
       <PageHeader title="Due Date Tracking" />
-      <DataTable name="due-dates" rows={rows} link={(r) => r.link}
+      <div className="side-pick" role="tablist">
+        {SIDES.map(({ type, title, who, Icon }) => {
+          const mine = all.filter((r) => direction(r) === type)
+          return (
+            <button key={type} type="button" role="tab" aria-selected={side.type === type} className={`${type === 'To collect' ? 'in' : 'out'} ${side.type === type ? 'on' : ''}`} onClick={() => setParams(type === 'To pay' ? { side: 'pay' } : {}, { replace: true })}>
+              <i><Icon size={20} /></i>
+              <span><strong>{title}</strong><small>{who}</small></span>
+              <b>{inr(sum(mine, (r) => r.outstanding))}</b>
+            </button>
+          )
+        })}
+      </div>
+      <DataTable key={side.type} name={side.type === 'To collect' ? 'money-to-collect' : 'money-to-pay'} title={side.title} rows={rows} link={(r) => r.link}
         summary={({ selected, select }) => (
-          <div className="due-cards dates">
-            {([['Overdue', TriangleAlert], ['Due today', AlarmClock], ['Due this week', CalendarClock], ['Upcoming', TrendingUp]] as const).map(([label, Icon]) => {
-              const mine = rows.filter((r) => dueBucket(r.dueDate) === label)
-              const collect = sum(mine.filter((r) => r.kind === 'Receivable'), (r) => r.outstanding)
-              const pay = sum(mine.filter((r) => r.kind === 'Payable'), (r) => r.outstanding)
-              const share = collect * 100 / (collect + pay || 1)
-              const on = selected.when === label
+          <div className="due-cards when">
+            {WHEN.map(([when, hint, Icon]) => {
+              const list = rows.filter((r) => dueBucket(r.dueDate) === when)
+              const on = selected.when === when
               return (
-                <button key={label} type="button" className={on ? 'on' : ''} aria-pressed={on} title="Click to filter the table" onClick={() => select('when', on ? '' : label)}>
-                  <span className="due-top"><i><Icon size={17} /></i><em>{mine.length} due</em></span>
-                  <strong>{label}</strong>
-                  <span className="due-line"><span>To collect</span><b className="good">{inr(collect)}</b></span>
-                  <span className="due-line"><span>To pay</span><b className="bad">{inr(pay)}</b></span>
-                  <span className={`due-bar ${collect + pay ? 'split' : ''}`}><span style={{ width: `${share}%` }} /></span>
+                <button key={when} type="button" className={on ? 'on' : ''} aria-pressed={on} title="Click to filter the table" onClick={() => select('when', on ? '' : when)}>
+                  <span className="due-top"><i><Icon size={17} /></i><em>{list.length} {side.noun}{list.length === 1 ? '' : 's'}</em></span>
+                  <span>{when}</span><b>{inr(sum(list, (r) => r.outstanding))}</b>
+                  <small>{hint}</small>
                 </button>
               )
             })}
           </div>
         )}
-        columns={[{ label: 'Document', get: (r) => r.code }, { label: 'Type', get: direction, render: (r) => <span className={`kind ${r.kind === 'Receivable' ? 'in' : 'out'}`}>{direction(r)}</span> }, { label: 'Party', get: (r) => r.party },
-          { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.overdueDays > 0 && <span className="late">{r.overdueDays} days late</span>}</> }, { label: 'Outstanding', get: (r) => r.outstanding, type: 'money' }, { label: 'When', get: (r) => dueBucket(r.dueDate), type: 'status' }]}
-        filters={[{ key: 'type', label: 'Type', get: direction }, { key: 'when', label: 'When', get: (r) => dueBucket(r.dueDate) }]} />
+        columns={[{ label: 'Document', get: (r) => r.code }, { label: side.party, get: (r) => r.party },
+          { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.overdueDays > 0 && <span className="late">{r.overdueDays} day{r.overdueDays === 1 ? '' : 's'} late</span>}</> }, { label: 'Outstanding', get: (r) => r.outstanding, type: 'money', total: true }, { label: 'When', get: (r) => dueBucket(r.dueDate), type: 'status' }]}
+        filters={[{ key: 'when', label: 'When', get: (r) => dueBucket(r.dueDate) }]} />
     </>
   )
 }
