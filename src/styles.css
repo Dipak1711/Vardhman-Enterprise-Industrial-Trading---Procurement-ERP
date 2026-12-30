@@ -265,10 +265,6 @@ input.qty { max-width: 110px; }
 .more { margin-top: 16px; } .more summary, .item-card summary { cursor: pointer; color: var(--primary); }
 .more[open] summary { margin-bottom: 12px; }
 .hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
-.section-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
-.section-tabs a { padding: 4px 11px; border-radius: 7px; color: #4a5569; font-size: 13px; }
-.section-tabs a:hover { background: #e9edf3; text-decoration: none; }
-.section-tabs a.on { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 .report-list { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
 .report-list a { padding: 4px 11px; border: 1px solid var(--line); border-radius: 20px; background: #fff; color: #3d485c; font-size: 13px; }
 .report-list a:hover { border-color: var(--primary); text-decoration: none; }
@@ -348,7 +344,6 @@ input.qty { max-width: 110px; }
   .login-brand hr, .login-brand p { display: none; }
   .login-form { padding: 22px 18px; }
   .report-list { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
-  .section-tabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
   .shell aside { position: fixed; left: -290px; transition: left .2s; width: 272px; }
   .shell.mobile-open aside { left: 0; }
   .scrim { position: fixed; inset: 0; background: rgba(16,28,52,.4); z-index: 25; }

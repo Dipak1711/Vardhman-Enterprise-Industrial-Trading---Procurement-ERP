@@ -10,7 +10,7 @@ export const NAV: { group: string; items: NavItem[] }[] = ([
   ['Operations & Delivery', [['jobwork', 'Job Work / Processing'], ['machining', 'Machining / Fabrication'], ['tracking', 'Material Tracking'], ['dispatch', 'Dispatch'], ['challans', 'Delivery Challans']]],
   ['Finance', [['receivables', 'Customer Receivables'], ['payables', 'Supplier Payables'], ['receipts', 'Payment Receipts'], ['payment-followups', 'Payment Follow-ups'], ['due-dates', 'Due Dates'], ['expenses', 'Expenses']]],
   ['Reports', [['reports', 'Reports']]],
-  ['Settings', [['employees', 'Employees'], ['roles', 'Roles & Permissions'], ['settings', 'Company Settings'], ['document-settings', 'Document Settings'], ['backup', 'Backup & Restore'], ['demo-data', 'Demo Data']]],
+  ['Settings', [['employees', 'Employees'], ['roles', 'Roles & Permissions'], ['settings', 'Company Settings'], ['document-settings', 'Document Settings'], ['backup', 'Backup & Restore']]],
 ] as [string, [string, string][]][]).map(([group, items]) => ({
   group, items: items.map(([key, label]) => ({ key, label, path: key === 'dashboard' ? '/' : `/${key}` })),
 }))

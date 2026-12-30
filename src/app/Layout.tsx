@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard, Database,
+  ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard,
   DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Landmark, LayoutGrid, LogOut, Menu, Package,
   PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Tags, Truck, UserCog, UserPlus, Users, Wallet, Warehouse, Workflow,
@@ -25,7 +25,7 @@ const ITEM_ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries(
   products: Package, categories: Tags, specifications: SlidersHorizontal, history: History, inventory: Warehouse, movements: ArrowLeftRight,
   jobwork: Cog, machining: Hammer, tracking: Route, dispatch: Truck, challans: FileOutput,
   receivables: HandCoins, payables: Landmark, receipts: Wallet, 'payment-followups': PhoneCall, 'due-dates': CalendarClock, expenses: CreditCard,
-  employees: UserCog, roles: ShieldCheck, settings: Building2, 'document-settings': FileCog, backup: DatabaseBackup, 'demo-data': Database,
+  employees: UserCog, roles: ShieldCheck, settings: Building2, 'document-settings': FileCog, backup: DatabaseBackup,
 }).map(([k, Icon]) => [k, <Icon size={16} />]))
 
 function searchIndex(db: DB) {
@@ -101,7 +101,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const current = items.find((i) => i.key === (first || 'dashboard'))
   const groups = NAV.map((g) => ({ name: g.group, items: g.items.filter((i) => can(i.key)) })).filter((g) => g.items.length)
   const single = (g: (typeof groups)[number]) => g.name === 'Dashboard' || g.name === 'Reports'
-  const siblings = groups.find((g) => g.name === current?.group)
   // One group is open at a time: the one holding the current page, unless another is clicked.
   const [opened, setOpened] = useState<string | null>(null)
   const openGroup = opened ?? current?.group ?? ''
@@ -154,9 +153,6 @@ export function Layout({ children }: { children: ReactNode }) {
             {second && <><ChevronRight size={12} /><span className="cap">{recordName}</span></>}
             {third && <><ChevronRight size={12} /><span className="cap">{third}</span></>}
           </div>
-          {first && !second && siblings && siblings.items.length > 1 && <div className="section-tabs" aria-label={`${siblings.name} sections`}>
-            {siblings.items.map((i) => <Link key={i.key} to={i.path} className={i.key === first ? 'on' : ''}>{i.label}</Link>)}
-          </div>}
           {children}
         </main>
       </div>

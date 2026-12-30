@@ -1,7 +1,7 @@
-/** Roles, company & document settings, backup/restore and demo data. */
+/** Roles, company & document settings, backup/restore. */
 import { useRef } from 'react'
-import { Check, Download, RotateCcw, Upload } from 'lucide-react'
-import { COLLECTIONS, type Role, type Settings } from '../data/types'
+import { Check, Download, Upload } from 'lucide-react'
+import { type Role, type Settings } from '../data/types'
 import { parseDB } from '../data/storage'
 import { PAYMENT_TERMS, today } from '../domain/calc'
 import { allowed, NAV } from '../domain/permissions'
@@ -83,20 +83,6 @@ export function Backup() {
           <Button icon={<Upload size={14} />} onClick={() => file.current?.click()}>Choose backup file</Button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = '' }} /></Card>
       </div>
-    </>
-  )
-}
-
-export function DemoData() {
-  const { db, toast, confirm } = useApp()
-  return (
-    <>
-      <PageHeader title="Demo Data" subtitle={`Sample records for demonstration. Current size ${size()}.`} />
-      <Card title="Records"><div className="counts">{COLLECTIONS.filter((c) => !['inquiries', 'enquiries', 'costings', 'requisitions'].includes(c)).map((c) => <div key={c}><b>{db[c].length}</b><span>{c.replace(/[A-Z]/g, (m) => ' ' + m.toLowerCase())}</span></div>)}</div></Card>
-      <Card title="Reset demo data">
-        <p>Removes everything you have entered and reloads the original sample business, with dates relative to today.</p>
-        <Button variant="danger" icon={<RotateCcw size={14} />} onClick={() => confirm({ title: 'Reset all data?', message: 'All changes made in this browser will be lost. Export a backup first if you need them.', label: 'Reset data', danger: true, onYes: () => { try { repo.reset(); toast('Demo data restored') } catch (e) { toast((e as Error).message, true) } } })}>Reset demo data</Button>
-      </Card>
     </>
   )
 }
