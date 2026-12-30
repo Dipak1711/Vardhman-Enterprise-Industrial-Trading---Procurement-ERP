@@ -12,6 +12,7 @@ import { DataTable, type Column } from '../ui/table'
 import { FileInput, FormModal, type Field, type Values } from '../ui/form'
 import { GST_RATES, productOptions } from '../ui/lines'
 import { cname, ename, FollowUpModal, INDUSTRIES, LEAD_SOURCES, LEAD_STATUSES, MasterPage, pname, PRIORITIES, salesOptions, saveMaster, sname, UNITS, useRemove, ReceiptModal, PayModal } from './common'
+import { Summary } from './report-summary'
 import { citiesOf, COUNTRIES, placed, statesOf } from '../data/places'
 import { blankQuote, SupplierQuoteModal } from './supplier-quotes'
 import { LISTS } from '../domain/lists'
@@ -47,8 +48,11 @@ const leadFields = (db: DB): Field[] => [
 
 export function Leads() {
   const { db, user } = useApp()
+  // The same four cards as the Lead Conversion report, following this table's filters.
+  const forSummary = (l: Lead) => ({ id: l.id, source: l.source, person: ename(db, l.salesId), status: l.status, converted: l.customerId || l.status === 'Converted' ? 'Yes' : 'No' })
   return <MasterPage<Lead> title="Leads" collection="leads" noun="lead" prefix="LD" dupKey="company" rows={db.leads}
-    link={(r) => `/leads/${r.id}`} fields={leadFields(db)} searchText={(r) => `${r.email} ${r.mobile} ${r.city}`} date={(r) => r.createdAt}
+    link={(r) => `/leads/${r.id}`} fields={leadFields(db)}
+    summary={({ shown, without, selected, select }) => <Summary report="lead-conversion" cardsOnly all={db.leads.map(forSummary)} view={{ shown: shown.map(forSummary), without: (key) => without(key).map(forSummary), selected, select }} />} searchText={(r) => `${r.email} ${r.mobile} ${r.city}`} date={(r) => r.createdAt}
     blank={() => ({ company: '', contact: '', mobile: '', email: '', address: '', city: '', state: 'Maharashtra', country: 'India', industry: '', source: 'Website', salesId: user?.role === 'Sales' ? user.id : '', priority: 'Medium', status: 'New', nextFollowUp: '', notes: '', items: [], createdAt: today() })}
     columns={[
       { label: 'Lead', get: (r) => r.code }, { label: 'Company', get: (r) => r.company }, { label: 'Contact', get: (r) => r.contact }, { label: 'Mobile', hide: true, get: (r) => r.mobile },

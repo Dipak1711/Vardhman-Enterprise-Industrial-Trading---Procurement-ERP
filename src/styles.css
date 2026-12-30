@@ -46,23 +46,27 @@ aside { width: 272px; flex: none; position: sticky; top: 0; height: 100vh; displ
 .brand b { display: block; font-size: 14.5px; line-height: 1.2; } .brand small { font-size: 11px; line-height: 1.3; }
 aside { --side: #3f8a86; --side-soft: #eaf6f7; --side-text: #111a2e; --side-muted: #4b5466; font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif; }
 aside nav { flex: 1; overflow-y: auto; padding: 6px 12px 14px; }
-.nav-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 4px 8px; margin-bottom: 5px; border: 2px solid transparent; border-radius: 12px; background: none; color: var(--side-text); font-size: 14.5px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
-.nav-head:hover { background: #f4f7f9; text-decoration: none; }
-.nav-head i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--side-soft); color: var(--side); }
-.nav-head span { flex: 1; min-width: 0; }
-.nav-head .chev { flex: none; color: #8a90a2; transition: transform .2s; }
-.nav-group.open > .nav-head, a.nav-head.active { background: var(--side-soft); border-color: var(--side); color: var(--side); }
+.nav-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 5px 10px; margin-bottom: 3px; border: 0; border-radius: 10px; background: none; color: var(--side-text); font-size: 13.5px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.nav-head:hover { background: #f2f5f8; text-decoration: none; }
+.nav-head i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--side-soft); color: var(--side); }
+.nav-head i svg { width: 17px; height: 17px; }
+.nav-head span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-head .chev { flex: none; color: #9aa1b1; transition: transform .2s; }
+/* Solid colour marks the page you are on; an opened group is only tinted. */
+.nav-group.open > .nav-head { background: var(--side-soft); color: #2b6663; }
+.nav-group.open > .nav-head i { background: #fff; }
+a.nav-head.active { background: var(--side); color: #fff; box-shadow: 0 8px 16px -10px var(--side); }
+a.nav-head.active i { background: rgb(255 255 255 / .2); color: #fff; }
 .nav-group.open .chev { transform: rotate(90deg); }
+aside :focus-visible { outline: 2px solid var(--side); outline-offset: -2px; }
 .nav-items { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .2s, visibility .2s; }
 .nav-items > div { overflow: hidden; min-height: 0; }
 .nav-group.open .nav-items { grid-template-rows: 1fr; visibility: visible; }
-.nav-tree { margin: 0 0 8px 20px; border-left: 2px solid #e6e9ef; }
-.nav-tree a { position: relative; display: flex; align-items: center; gap: 10px; margin-left: 20px; padding: 7px 8px; border-radius: 9px; color: var(--side-muted); font-size: 13.5px; font-weight: 500; line-height: 1.35; }
-.nav-tree a::before { content: ''; position: absolute; left: -13px; top: 50%; width: 9px; height: 2px; background: #d9dde5; }
+.nav-tree { margin: 2px 0 8px 24px; padding-left: 10px; border-left: 2px solid #e6e9ef; }
+.nav-tree a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 10px; margin-bottom: 1px; border-radius: 8px; color: var(--side-muted); font-size: 13px; font-weight: 500; line-height: 1.35; }
 .nav-tree a svg { flex: none; }
-.nav-tree a:hover { background: #f4f7f9; text-decoration: none; }
-.nav-tree a.active { background: var(--side-soft); color: var(--side); font-weight: 700; }
-.nav-tree a.active::before { background: var(--side); }
+.nav-tree a:hover { background: #f2f5f8; text-decoration: none; }
+.nav-tree a.active { background: var(--side); color: #fff; font-weight: 600; }
 .main { flex: 1; min-width: 0; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 22px; background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); }
 .burger { display: none; }

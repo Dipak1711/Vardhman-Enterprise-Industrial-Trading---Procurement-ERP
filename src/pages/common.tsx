@@ -1,5 +1,5 @@
 /** Lookups, option lists and the dialogs shared by several modules. */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Collection, DB, FollowUp } from '../data/types'
@@ -7,7 +7,7 @@ import * as A from '../domain/actions'
 import { docTotals, orderReceipts, sum, round, billInfo, inr, invoiceInfo, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Button, PageHeader, type Option } from '../ui/ui'
-import { DataTable, type Column, type Filter } from '../ui/table'
+import { DataTable, type Column, type Filter, type TableView } from '../ui/table'
 import { FormModal, type Field, type Values } from '../ui/form'
 import { LISTS, usual } from '../domain/lists'
 
@@ -124,9 +124,9 @@ export function saveMaster(d: DB, collection: Collection, values: Values, prefix
   return rec.id as string
 }
 
-export function MasterPage<T extends { id: string }>({ title, subtitle, collection, noun, rows, columns, filters, fields, blank, prefix, dupKey, link, date, searchText, readOnly }: {
+export function MasterPage<T extends { id: string }>({ title, subtitle, collection, noun, rows, columns, filters, fields, blank, prefix, dupKey, link, date, searchText, readOnly, summary }: {
   title: string; subtitle?: string; collection: Collection; noun: string; rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; fields: Field[]; blank: () => Values
-  prefix?: string; dupKey?: string; link?: (r: T) => string; date?: (r: T) => string; searchText?: (r: T) => string; readOnly?: boolean
+  prefix?: string; dupKey?: string; link?: (r: T) => string; date?: (r: T) => string; searchText?: (r: T) => string; readOnly?: boolean; summary?: (view: TableView<T>) => ReactNode
 }) {
   const { run } = useApp()
   const remove = useRemove()
@@ -136,7 +136,7 @@ export function MasterPage<T extends { id: string }>({ title, subtitle, collecti
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} actions={!readOnly && <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEditing(blank())}>Add {noun}</Button>} />
-      <DataTable rows={rows} columns={columns} filters={filters} link={link} date={date} searchText={searchText} name={collection}
+      <DataTable rows={rows} columns={columns} filters={filters} summary={summary} link={link} date={date} searchText={searchText} name={collection}
         actions={readOnly ? undefined : (r) => <>
           <button className="icon-btn" aria-label="Edit" title="Edit" onClick={() => setEditing({ ...(r as unknown as Values) })}><Pencil size={15} /></button>
           <button className="icon-btn" aria-label="Delete" title="Delete" onClick={() => remove(collection, r.id, noun)}><Trash2 size={15} /></button>

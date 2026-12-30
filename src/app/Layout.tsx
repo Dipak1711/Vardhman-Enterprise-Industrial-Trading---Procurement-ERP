@@ -121,9 +121,9 @@ export function Layout({ children }: { children: ReactNode }) {
         <Link to="/" className="brand"><i>VE</i><div><b>{db.settings.companyName}</b><small>{db.settings.tagline}</small></div></Link>
         <nav>
           {groups.map((g) => single(g)
-            ? <NavLink key={g.name} to={g.items[0].path} end={g.items[0].path === '/'} className="nav-head" title={g.name}><i>{ICONS[g.name]}</i><span>{g.name}</span></NavLink>
+            ? <NavLink key={g.name} to={g.items[0].path} end={g.items[0].path === '/'} className="nav-head"><i>{ICONS[g.name]}</i><span>{g.name}</span></NavLink>
             : <div key={g.name} className={`nav-group ${openGroup === g.name ? 'open' : ''}`}>
-              <button className={`nav-head ${current?.group === g.name ? 'current' : ''}`} aria-expanded={openGroup === g.name} title={g.name}
+              <button className={`nav-head ${current?.group === g.name ? 'current' : ''}`} aria-expanded={openGroup === g.name}
                 onClick={() => setOpened(openGroup === g.name ? '' : g.name)}>
                 <i>{ICONS[g.name]}</i><span>{g.name}</span><ChevronRight size={16} className="chev" />
               </button>

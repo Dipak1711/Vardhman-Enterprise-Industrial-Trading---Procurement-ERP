@@ -265,7 +265,7 @@ function Chart({ spec, rows, names }: { spec: Spec['chart']; rows: Row[]; /** Ev
   )
 }
 
-export function Summary({ report, view, all }: { report: string; view: TableView<Row>; all: Row[] }) {
+export function Summary({ report, view, all, cardsOnly }: { report: string; view: TableView<Row>; all: Row[]; /** Leave out the chart and the top-five list. */ cardsOnly?: boolean }) {
   const { cards, chart, rank } = SUMMARIES[report]
   const { shown, selected, select } = view
   const names = grouped(all, chart.by).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([name]) => name)
@@ -283,7 +283,7 @@ export function Summary({ report, view, all }: { report: string; view: TableView
           </div>
         ))}
       </div>
-      <div className="overview">
+      {!cardsOnly && <div className="overview">
         <Card title={chart.title}>
           <Chart spec={chart} rows={shown} names={names} />
         </Card>
@@ -301,7 +301,7 @@ export function Summary({ report, view, all }: { report: string; view: TableView
           })}
           {!top.length && <Empty text="Nothing to show." />}
         </Card>
-      </div>
+      </div>}
     </>
   )
 }
