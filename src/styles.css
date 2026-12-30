@@ -599,16 +599,28 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .dash-kpi small { display: block; color: var(--muted); font-size: 12px; }
 .dash-kpi.green em, .dash-kpi.red em { color: #c62828; font-style: normal; font-weight: 600; }
 .dash-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
-.dash-flow a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border-radius: 10px; color: var(--text); text-align: center; }
-.dash-flow a:hover { background: #f5f7fb; text-decoration: none; }
-.dash-flow i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #eaf6f7; color: #2f7a76; }
-.dash-flow b { font-size: 20px; line-height: 1.2; }
+.dash-flow a { --tone: #257de0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 12px; color: var(--text); text-align: center; animation: flow-in .5s calc(var(--i) * .12s) cubic-bezier(.2,.9,.3,1.3) backwards; }
+.dash-flow a:nth-child(2) { --tone: #6a4ce2; }
+.dash-flow a:nth-child(3) { --tone: #e8710a; }
+.dash-flow a:nth-child(4) { --tone: #c99200; }
+.dash-flow a:nth-child(5) { --tone: #0e9f9f; }
+.dash-flow a:nth-child(6) { --tone: #128a55; }
+.dash-flow a:hover { background: color-mix(in srgb, var(--tone) 7%, white); text-decoration: none; }
+.dash-flow i { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 13%, white); color: var(--tone); transition: transform .2s, background .2s, color .2s; }
+.dash-flow a:hover i { transform: translateY(-3px) scale(1.08); background: var(--tone); color: #fff; }
+/* A ring goes out from each step in turn, so the eye follows the flow from left to right. */
+.dash-flow a.busy i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--tone); opacity: 0; animation: flow-ring 3.6s calc(.8s + var(--i) * .45s) ease-out infinite; }
+.dash-flow b { font-size: 21px; line-height: 1.2; }
 .dash-flow span { color: var(--muted); font-size: 12px; }
-.dash-flow .arrow { position: absolute; left: -12px; top: 18px; color: #b6bfce; }
+.dash-flow a + a::before { content: ''; position: absolute; top: 30px; right: calc(50% + 31px); width: calc(100% - 54px); height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--tone) 55%, white) 0 6px, transparent 6px 12px); animation: flow-move .8s linear infinite; }
+@keyframes flow-in { from { opacity: 0; transform: translateY(12px) scale(.9); } }
+@keyframes flow-move { to { background-position: 12px 0; } }
+@keyframes flow-ring { 0% { opacity: .7; transform: scale(1); } 30%, 100% { opacity: 0; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .dash-flow a, .dash-flow i::after, .dash-flow a + a::before { animation: none !important; } }
 .dash-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
 .dash-row.wide-left { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .dash-row > .card { margin: 0; min-width: 0; }
-@media (max-width: 1000px) { .dash-row.wide-left { grid-template-columns: minmax(0, 1fr); } .dash-flow .arrow { display: none; } }
+@media (max-width: 1000px) { .dash-row.wide-left { grid-template-columns: minmax(0, 1fr); } .dash-flow a + a::before { display: none; } }
 .dash-todo, .dash-key, .dash-top { list-style: none; margin: 0; padding: 0; }
 .dash-todo a { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #eef1f6; color: var(--text); font-size: 13px; }
 .dash-todo li:last-child a { border-bottom: 0; }

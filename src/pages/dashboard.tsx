@@ -1,5 +1,5 @@
 /** Dashboard: the business on one screen. Every figure comes from stored records and opens the matching list. */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, ClipboardList, FileText, IndianRupee, Plus, ShoppingCart, Cog, Truck, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -76,7 +76,7 @@ export function Dashboard() {
       <Card title="Where the work stands">
         <div className="dash-flow">
           {flow.filter(([k]) => can(k)).map(([, label, count, to, icon], n) => (
-            <Link key={label} to={to}>{n > 0 && <ChevronRight className="arrow" size={16} />}<i>{icon}</i><b>{count}</b><span>{label}</span></Link>
+            <Link key={label} to={to} className={count ? 'busy' : ''} style={{ '--i': n } as CSSProperties}><i>{icon}</i><b>{count}</b><span>{label}</span></Link>
           ))}
         </div>
       </Card>
