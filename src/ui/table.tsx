@@ -1,10 +1,12 @@
-/** Searchable, filterable, sortable table with CSV export. Filters can be preset from the URL (?status=Overdue). */
-import { useState, type ReactNode } from 'react'
+/** Searchable, filterable, sortable table with CSV and PDF export of the rows on show. Filters can be preset from the URL (?status=Overdue). */
+import { useContext, useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Download, Eye, Search } from 'lucide-react'
+import { ChevronDown, ChevronUp, Eye, FileSpreadsheet, FileText, Search } from 'lucide-react'
 import { fmtDate, inr, sum, today } from '../domain/calc'
 import { useApp } from '../app/store'
-import { Badge, Button, Empty } from './ui'
+import { pdfText } from './quotation-sheet'
+import { Badge, Button, Empty, InTab } from './ui'
 
 export interface Column<T> {
   label: string
@@ -46,12 +48,16 @@ const csvCell = (v: string | number) => {
 export function DataTable<T extends { id: string }>({ rows, columns, filters = [], date, link: target, actions, name, searchText, empty = 'No records found.', pageSize = 15, heading, summary }: {
   rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; date?: (r: T) => string; link?: (r: T) => string; actions?: (r: T) => ReactNode
   name: string; searchText?: (r: T) => string; empty?: string; pageSize?: number
-  /** Title shown above the filters, with Export beside it. */
+  /** Title shown above the filters. */
   heading?: ReactNode
   summary?: (view: TableView<T>) => ReactNode
 }) {
   const [params] = useSearchParams()
-  const { can } = useApp()
+  const { can, db } = useApp()
+  const inTab = useContext(InTab)
+  // The page header's top-right corner, once the page is on screen.
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(inTab ? null : document.getElementById('page-exports')) }, [inTab])
   const nav = useNavigate()
   const [q, setQ] = useState(params.get('q') || params.get('order') || '')
   const [sel, setSel] = useState<Record<string, string>>(() => Object.fromEntries(filters.map((f) => [f.key, params.get(f.key) || ''])))
@@ -85,6 +91,31 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
     const lines = [columns.map((c) => csvCell(c.label)), ...shown.map((r) => columns.map((c) => csvCell(c.get(r))))]
     downloadFile(`${name}-${today()}.csv`, '\ufeff' + lines.map((l) => l.join(',')).join('\r\n'), 'text/csv;charset=utf-8')
   }
+  const exportPdf = async () => {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+    const words = name.replace(/^report-/, '').replace(/-/g, ' ').replace(/\b\w/g, (x) => x.toUpperCase())
+    const title = (!heading && slot?.dataset.title) || words
+    const used = [
+      ...filters.filter((f) => sel[f.key]).map((f) => `${f.label}: ${sel[f.key]}`),
+      q && `Search: ${q}`, from && `From: ${fmtDate(from)}`, to && `To: ${fmtDate(to)}`,
+    ].filter(Boolean).join('   ')
+    const cell = (c: Column<T>, v: string | number) => pdfText(c.type === 'money' ? inr(v as number) : c.type === 'date' ? fmtDate(v as string) : String(v ?? ''))
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text(pdfText(db.settings.companyName), 12, 15)
+    pdf.setFontSize(11); pdf.text(pdfText(title), 12, 22)
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5)
+    pdf.text(pdfText(`${fmtDate(today())}   ${shown.length} record${shown.length === 1 ? '' : 's'}${used ? `   ${used}` : ''}`), 12, 27)
+    autoTable(pdf, {
+      startY: 31, margin: { left: 12, right: 12 },
+      head: [columns.map((c) => pdfText(c.label))],
+      body: shown.map((r) => columns.map((c) => cell(c, c.get(r)))),
+      foot: columns.some((c) => c.total) ? [columns.map((c, i) => c.total ? cell(c, sum(shown, (r) => c.get(r) as number)) : i === 0 ? 'Total' : '')] : undefined,
+      showFoot: 'lastPage',
+      styles: { fontSize: 8, cellPadding: 1.8, overflow: 'linebreak' }, headStyles: { fillColor: [23, 49, 92] }, footStyles: { fillColor: [238, 242, 248], textColor: 20 },
+      didParseCell: (c) => { const t = columns[c.column.index]?.type; if (t === 'money' || t === 'number') c.cell.styles.halign = 'right' },
+    })
+    pdf.save(`${name}-${today()}.pdf`)
+  }
   const show = (c: Column<T>, r: T) => {
     if (c.render) return c.render(r)
     const v = c.get(r)
@@ -93,16 +124,20 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
     if (c.type === 'status') return v ? <Badge status={String(v)} /> : '—'
     return v === '' ? '—' : v
   }
-  const exportButton = <Button small icon={<Download size={14} />} onClick={exportCsv} disabled={!shown.length}>Export CSV</Button>
+  const exports = <>
+    <span className="export-btn"><Button icon={<FileSpreadsheet size={16} />} onClick={exportCsv} disabled={!shown.length} title="Download for Excel">Excel</Button></span>
+    <span className="export-btn"><Button icon={<FileText size={16} />} onClick={exportPdf} disabled={!shown.length} title="Download PDF">PDF</Button></span>
+  </>
   const right = (c: Column<T>) => c.type === 'money' || c.type === 'number' ? 'num' : ''
 
   const select = (key: string, value: string) => { setSel((now) => ({ ...now, [key]: value })); setPage(0) }
 
   return (
     <>
+    {slot && createPortal(exports, slot)}
     {summary?.({ shown, without: matching, selected: sel, select })}
     <div className="table-card" data-name={name}>
-      {heading && <div className="table-head">{heading}{exportButton}</div>}
+      {heading && <div className="table-head">{heading}{!slot && <div className="actions">{exports}</div>}</div>}
       <div className="toolbar">
         <div className="search-box"><Search size={15} /><input placeholder="Search…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} /></div>
         {filters.map((f) => (
@@ -117,7 +152,7 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
         </div>}
         {(q || from || to || Object.values(sel).some(Boolean)) && <Button variant="ghost" small onClick={() => { setQ(''); setFrom(''); setTo(''); setSel({}); setPage(0) }}>Clear</Button>}
         <div className="grow" />
-        {!heading && exportButton}
+        {!heading && !slot && exports}
       </div>
       <div className="table-scroll">
         <table>

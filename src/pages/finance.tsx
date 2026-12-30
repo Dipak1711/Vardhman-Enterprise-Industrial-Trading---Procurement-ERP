@@ -111,18 +111,38 @@ export function Receipts() {
   )
 }
 
+const direction = (r: Due) => r.kind === 'Receivable' ? 'To collect' : 'To pay'
+
 export function DueDates() {
   const { db } = useApp()
   const rows = [...receivables(db), ...payables(db)].filter((r) => r.outstanding > 0).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   return (
     <>
       <PageHeader title="Due Date Tracking" />
-      <div className="stats">{['Overdue', 'Due today', 'Due this week', 'Upcoming'].map((b) => <div key={b}><span>{b}</span>
-        <b className="good">{inr(sum(rows.filter((r) => r.kind === 'Receivable' && dueBucket(r.dueDate) === b), (r) => r.outstanding))}</b><small>to collect</small>
-        <b className="bad">{inr(sum(rows.filter((r) => r.kind === 'Payable' && dueBucket(r.dueDate) === b), (r) => r.outstanding))}</b><small>to pay</small></div>)}</div>
       <DataTable name="due-dates" rows={rows} link={(r) => r.link}
-        columns={[{ label: 'Document', get: (r) => r.code }, { label: 'Type', get: (r) => r.kind }, { label: 'Party', get: (r) => r.party }, { label: 'Due date', get: (r) => r.dueDate, render: (r) => fmtDate(r.dueDate), type: 'date' }, { label: 'Outstanding', get: (r) => r.outstanding, type: 'money' }, { label: 'When', get: (r) => dueBucket(r.dueDate), type: 'status' }]}
-        filters={[{ key: 'type', label: 'Type', get: (r) => r.kind }, { key: 'when', label: 'When', get: (r) => dueBucket(r.dueDate) }]} />
+        summary={({ selected, select }) => (
+          <div className="due-cards dates">
+            {([['Overdue', TriangleAlert], ['Due today', AlarmClock], ['Due this week', CalendarClock], ['Upcoming', TrendingUp]] as const).map(([label, Icon]) => {
+              const mine = rows.filter((r) => dueBucket(r.dueDate) === label)
+              const collect = sum(mine.filter((r) => r.kind === 'Receivable'), (r) => r.outstanding)
+              const pay = sum(mine.filter((r) => r.kind === 'Payable'), (r) => r.outstanding)
+              const share = collect * 100 / (collect + pay || 1)
+              const on = selected.when === label
+              return (
+                <button key={label} type="button" className={on ? 'on' : ''} aria-pressed={on} title="Click to filter the table" onClick={() => select('when', on ? '' : label)}>
+                  <span className="due-top"><i><Icon size={17} /></i><em>{mine.length} due</em></span>
+                  <strong>{label}</strong>
+                  <span className="due-line"><span>To collect</span><b className="good">{inr(collect)}</b></span>
+                  <span className="due-line"><span>To pay</span><b className="bad">{inr(pay)}</b></span>
+                  <span className={`due-bar ${collect + pay ? 'split' : ''}`}><span style={{ width: `${share}%` }} /></span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        columns={[{ label: 'Document', get: (r) => r.code }, { label: 'Type', get: direction, render: (r) => <span className={`kind ${r.kind === 'Receivable' ? 'in' : 'out'}`}>{direction(r)}</span> }, { label: 'Party', get: (r) => r.party },
+          { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.overdueDays > 0 && <span className="late">{r.overdueDays} days late</span>}</> }, { label: 'Outstanding', get: (r) => r.outstanding, type: 'money' }, { label: 'When', get: (r) => dueBucket(r.dueDate), type: 'status' }]}
+        filters={[{ key: 'type', label: 'Type', get: direction }, { key: 'when', label: 'When', get: (r) => dueBucket(r.dueDate) }]} />
     </>
   )
 }

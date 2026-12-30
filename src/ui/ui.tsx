@@ -39,7 +39,7 @@ export function PageHeader({ title, subtitle, actions, status }: { title: string
         <h1>{title} {status && <Badge status={status} />}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      <div className="actions">{actions}</div>
+      <div className="actions"><div id="page-exports" className="actions" data-title={title} />{actions}</div>
     </div>
   )
 }
@@ -63,6 +63,9 @@ export function Modal({ title, onClose, children, footer, size = '' }: { title: 
 
 export interface TabDef { key: string; label: string; count?: number; content: () => ReactNode; hidden?: boolean }
 /** The open tab is kept in the address (?tab=) so it survives refresh and can be linked to. */
+/** True inside a record tab, where a table keeps its export buttons beside itself. */
+export const InTab = createContext(false)
+
 export function Tabs({ tabs, pick }: { tabs: TabDef[]; pick?: (asked: string | null) => string }) {
   const shown = tabs.filter((t) => !t.hidden)
   const [params, setParams] = useSearchParams()
@@ -77,7 +80,7 @@ export function Tabs({ tabs, pick }: { tabs: TabDef[]; pick?: (asked: string | n
           </button>
         ))}
       </div>
-      <div key={tab?.key} role="tabpanel">{tab?.content()}</div>
+      <div key={tab?.key} role="tabpanel"><InTab.Provider value>{tab?.content()}</InTab.Provider></div>
     </>
   )
 }
