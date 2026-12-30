@@ -163,6 +163,7 @@ export function Orders() {
       <DataTable name="sales-orders" rows={db.orders} link={(o) => `/orders/${o.id}`} date={(o) => o.date} searchText={(o) => o.items.map((l) => l.description).join(' ')}
         columns={[
           { label: 'Order', get: (o) => o.code }, { label: 'Date', get: (o) => o.date, type: 'date' }, { label: 'Customer', get: (o) => cname(db, o.customerId) }, { label: 'Customer PO', hide: true, get: (o) => o.customerPO },
+          { label: 'Products', get: (o) => `${o.items[0]?.qty} ${o.items[0]?.unit} ${pname(db, o.items[0]?.productId)}${o.items.length > 1 ? ` + ${o.items.length - 1} more` : ''}` },
           { label: 'Delivery by', get: (o) => o.deliveryDate, type: 'date' }, { label: 'Value', get: (o) => docTotals(o).grand, type: 'money', total: true }, { label: 'Status', get: (o) => orderStatus(db, o), type: 'status' },
         ]}
         filters={[{ key: 'status', label: 'Status', get: (o) => orderStatus(db, o), options: ORDER_STATUSES }, { key: 'stage', label: 'Stage', get: (o) => orderTags(orderStatus(db, o)).slice(1) }, { key: 'customer', label: 'Customer', get: (o) => cname(db, o.customerId) }]} />

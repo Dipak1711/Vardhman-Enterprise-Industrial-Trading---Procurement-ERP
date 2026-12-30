@@ -16,7 +16,7 @@ export interface Field {
   hint?: string
   span?: boolean
   readOnly?: boolean
-  placeholder?: string
+  placeholder?: string | ((v: Values) => string)
   show?: (v: Values) => boolean
   /** Extra values to set when this field changes (auto-fill). */
   fill?: (value: any, v: Values) => Values
@@ -84,14 +84,15 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
               const change = (x: any) => set({ [f.key]: x, ...f.fill?.(x, values) })
               const options = opts(typeof f.options === 'function' ? f.options(values) : f.options || [])
               const bad = errors[f.key] ? 'invalid' : ''
+              const placeholder = typeof f.placeholder === 'function' ? f.placeholder(values) : f.placeholder
               let input: ReactNode
               if (f.type === 'select') input = (
                 <select className={bad} value={value} disabled={f.readOnly} onChange={(e) => change(e.target.value)}>
-                  <option value="">Select…</option>
+                  <option value="">{placeholder || 'Select…'}</option>
                   {value !== '' && !options.some((o) => o.value === String(value)) && <option value={value}>{value}</option>}
                   {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>)
-              else if (f.type === 'search') input = <SearchSelect value={value} options={options} onChange={change} placeholder={f.placeholder} invalid={!!bad} disabled={f.readOnly} />
+              else if (f.type === 'search') input = <SearchSelect value={value} options={options} onChange={change} placeholder={placeholder} invalid={!!bad} disabled={f.readOnly} />
               else if (f.type === 'multi') input = <MultiSelect value={value} options={options} onChange={change} />
               else if (f.type === 'textarea') input = <textarea className={bad} rows={3} value={value} readOnly={f.readOnly} onChange={(e) => change(e.target.value)} />
               else if (f.type === 'files') input = <FileInput value={values[f.key]} onChange={change} />

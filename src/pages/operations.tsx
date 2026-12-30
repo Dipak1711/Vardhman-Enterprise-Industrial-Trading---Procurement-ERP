@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, CheckCircle2, Pencil, Plus, Trash2, Truck } from 'lucide-react'
-import type { JobWork, StockEntry } from '../data/types'
+import type { DB, JobWork, StockEntry } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, fmtDate, movements, orderProgress, orderStatus, stockAt, stockSummary, today } from '../domain/calc'
 import { useApp } from '../app/store'
@@ -81,11 +81,23 @@ export function Movements() {
 /* ---------- job work ---------- */
 export const blankJob = (salesOrderId = ''): Values => ({ salesOrderId, productId: '', qty: '', vendorId: '', process: 'Machining', location: 'Main Store', sentDate: today(), expectedDate: addDays(today(), 7), processCost: 0, transportCost: 0, returnedQty: 0, returnDate: '', status: 'Pending', remarks: '' })
 
+/** A new job opens with a running order and one of its products already chosen, preferring material that is in stock. */
+function filledJob(db: DB, job: Values): Values {
+  if (job.id || job.productId) return job
+  const running = db.orders.filter((o) => o.approved && !o.cancelled && !['Delivered', 'Completed'].includes(orderStatus(db, o))).sort((a, b) => b.date.localeCompare(a.date))
+  const inStock = (i: { productId: string }) => stockAt(db, i.productId, job.location) > 0
+  const order = A.byId(db.orders, job.salesOrderId) || running.find((o) => o.items.some(inStock)) || running[0]
+  const item = order?.items.find(inStock) || order?.items[0]
+  if (!item) return job
+  const have = stockAt(db, item.productId, job.location)
+  return { ...job, salesOrderId: order.id, productId: item.productId, qty: have > 0 ? Math.min(item.qty, have) : item.qty }
+}
+
 export function JobWorkModal({ initial: edit, machining, onClose }: { initial: Values; machining?: boolean; onClose: () => void }) {
   const { db, run } = useApp()
   const fields: Field[] = [
-    { key: 'salesOrderId', label: 'Sales order', type: 'search', required: true, options: orderOptions(db), section: 'Job', fill: () => ({ productId: '', qty: '' }) },
-    { key: 'productId', label: 'Product', type: 'select', required: true, section: 'Job', options: (v) => (A.byId(db.orders, v.salesOrderId)?.items || []).map((i) => ({ value: i.productId, label: pname(db, i.productId) })),
+    { key: 'salesOrderId', label: 'Sales order', type: 'search', required: true, options: orderOptions(db), section: 'Job', fill: (x) => { const first = A.byId(db.orders, x)?.items[0]; return { productId: first?.productId || '', qty: first?.qty || '' } } },
+    { key: 'productId', label: 'Product', type: 'select', required: true, section: 'Job', placeholder: (v) => v.salesOrderId ? 'Select product…' : 'Choose the sales order first', options: (v) => (A.byId(db.orders, v.salesOrderId)?.items || []).map((i) => ({ value: i.productId, label: pname(db, i.productId) })),
       fill: (x, v) => ({ qty: A.byId(db.orders, v.salesOrderId)?.items.find((i) => i.productId === x)?.qty || '' }) },
     { key: 'qty', label: 'Quantity', type: 'number', required: true, section: 'Job' },
     { key: 'process', label: 'Process type', type: 'select', options: machining ? ['Machining', 'Fabrication'] : PROCESS_TYPES, required: true, section: 'Job' },
@@ -100,7 +112,7 @@ export function JobWorkModal({ initial: edit, machining, onClose }: { initial: V
     { key: 'returnDate', label: 'Return date', type: 'date', section: 'Progress', show: (v) => ['Partially Completed', 'Completed', 'Material Received'].includes(v.status) },
     { key: 'remarks', label: 'Remarks', type: 'textarea', section: 'Progress' },
   ]
-  return <FormModal wide title={edit.id ? `Update ${edit.code}` : 'New job work'} fields={fields} initial={edit} onClose={onClose}
+  return <FormModal wide title={edit.id ? `Update ${edit.code}` : 'New job work'} fields={fields} initial={filledJob(db, edit)} onClose={onClose}
     intro={(v) => v.productId && <div className="note">In stock at {v.location}: <b>{stockAt(db, v.productId, v.location)}</b>{v.status === 'Pending' && ' · stock moves once the status is "Material Sent"'}</div>}
     onSubmit={(v) => !!run((d) => A.saveJobWork(d, { ...v, id: v.id || A.uid(), code: v.code || '', qty: Number(v.qty), processCost: Number(v.processCost) || 0, transportCost: Number(v.transportCost) || 0, returnedQty: Number(v.returnedQty) || 0 } as JobWork), 'Job work saved')} />
 }

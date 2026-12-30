@@ -83,7 +83,7 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
   const right = (c: Column<T>) => c.type === 'money' || c.type === 'number' ? 'num' : ''
 
   return (
-    <div className="table-card">
+    <div className="table-card" data-name={name}>
       <div className="toolbar">
         <div className="search-box"><Search size={15} /><input placeholder="Search…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} /></div>
         {filters.map((f) => (
@@ -117,7 +117,7 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
               <tr key={r.id} className={link ? 'click' : ''} onClick={(e) => {
                 if (link && !(e.target as HTMLElement).closest('a,button,input,select,.overlay')) nav(link(r))
               }}>
-                {visible.map(({ c }, n) => <td key={c.label} className={right(c)}>{n === 0 && link ? <a href={`#${link(r)}`}>{show(c, r)}</a> : show(c, r)}</td>)}
+                {visible.map(({ c }, n) => <td key={c.label} className={`${right(c)} ${n === 0 || c.type === 'date' ? 'keep' : ''}`}>{n === 0 && link ? <a href={`#${link(r)}`}>{show(c, r)}</a> : show(c, r)}</td>)}
                 {(actions || link) && <td className="num"><div className="row-actions">{link && <button className="icon-btn" title="View details" aria-label="View details" onClick={() => nav(link(r))}><Eye size={15} /></button>}{actions?.(r)}</div></td>}
               </tr>
             ))}

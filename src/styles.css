@@ -378,3 +378,5 @@ input.qty { max-width: 110px; }
   .doc-items tr { break-inside: avoid; }
   .doc-items th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* record numbers and dates stay on one line */
+[data-name="sales-orders"] td.keep { white-space: nowrap; }
