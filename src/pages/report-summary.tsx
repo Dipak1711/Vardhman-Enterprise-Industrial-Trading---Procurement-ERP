@@ -33,8 +33,8 @@ const average = (rows: Row[], key: string) => { const got = rows.filter((r) => r
 
 const monthName = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
 const byMonth = (r: Row) => String(r.date).slice(0, 7)
-const AGES = ['Not yet due', '1–30 days late', '31–60 days late', 'Over 60 days']
-const age = (r: Row) => AGES[!r.overdueDays ? 0 : r.overdueDays <= 30 ? 1 : r.overdueDays <= 60 ? 2 : 3]
+export const AGES = ['Not yet due', '1–30 days late', '31–60 days late', 'Over 60 days']
+export const age = (r: Row) => AGES[!r.overdueDays ? 0 : r.overdueDays <= 30 ? 1 : r.overdueDays <= 60 ? 2 : 3]
 
 const figure = (label: string, value: string | number, sub?: string, tone: Tone = 'grey'): Kpi => ({ label, value, sub, tone })
 const rupees = (label: string, value: number, sub?: string, tone: Tone = 'blue') => figure(label, inrShort(value), sub, tone)
@@ -138,7 +138,7 @@ export const SUMMARIES: Record<string, Spec> = {
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']
 const OTHER = '#9aa3b2'
 /** A status keeps the colour of its meaning: green finished, yellow being worked on, orange waiting, red a problem. */
-const STATUS_COLORS: Record<string, string> = {
+export const STATUS_COLORS: Record<string, string> = {
   'Pending Approval': '#9aa3b2', 'Approved': '#257de0', 'Purchase Pending': '#f47230', 'Partially Purchased': '#f79d5c', 'Material Received': '#00a3a3',
   'Processing': '#f2b705', 'Ready for Dispatch': '#257de0', 'Partially Dispatched': '#6a4ce2', 'Dispatched': '#4a3aa7',
   'Delivered': '#4cbb80', 'Completed': '#0f8a4b', 'Cancelled': '#d64545',

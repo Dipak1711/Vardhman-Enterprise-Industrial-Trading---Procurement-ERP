@@ -1,184 +1,140 @@
-/** Dashboard. Every figure is calculated from stored records and links to the matching list. */
+/** Dashboard: the business on one screen. Every figure comes from stored records and opens the matching list. */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, ShoppingBag, Truck, TrendingUp, Wallet } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { billInfo, docTotals, fmtDate, inr, inrShort, invoiceInfo, monthly, orderProfit, orderProgress, orderStatus, poStatus, stockAt, sum, today } from '../domain/calc'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, ClipboardList, FileText, IndianRupee, Plus, ShoppingCart, Cog, Truck, TrendingUp } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { docTotals, fmtDate, inr, inrShort, invoiceInfo, monthly, orderStatus, ORDER_STATUSES, poStatus, sum, today } from '../domain/calc'
 import { useApp } from '../app/store'
-import { Badge, Card, Empty, PageHeader, RLink, Tabs } from '../ui/ui'
-import { cname, pname, sname } from './common'
-import { PartySummary, payables, receivables } from './finance'
+import { Badge, Card, Empty, PageHeader, RLink } from '../ui/ui'
+import { cname } from './common'
+import { payables, receivables } from './finance'
+import { AGES, age, STATUS_COLORS } from './report-summary'
 import { orderTags } from './sales'
 
-function List({ rows, empty }: { rows: { key: string; to: string; title: ReactNode; sub: ReactNode; right?: ReactNode }[]; empty: string }) {
-  return rows.length ? <ul className="list">{rows.map((r) => <li key={r.key}><div><RLink to={r.to}>{r.title}</RLink><small>{r.sub}</small></div><div className="right">{r.right}</div></li>)}</ul> : <Empty text={empty} />
-}
-
-const rank = (entries: [string, number][]) => {
-  const m = new Map<string, number>()
-  for (const [k, v] of entries) m.set(k, (m.get(k) || 0) + v)
-  return [...m].sort((a, b) => b[1] - a[1]).slice(0, 5)
-}
-
-type Metric = { label: string; value: ReactNode; to: string; key: string; tone?: string }
-
-function Group({ title, icon, metrics }: { title: string; icon: ReactNode; metrics: Metric[] }) {
-  const { can } = useApp()
-  const shown = metrics.filter((m) => can(m.key))
-  if (!shown.length) return null
-  return <section className="metric-group"><h3>{icon}{title}</h3>{shown.map((m) => <Link key={m.label} to={m.to} className={m.tone || ''}><span>{m.label}</span><b>{m.value}</b></Link>)}</section>
+function Kpi({ to, tone, icon, label, value, sub }: { to: string; tone: string; icon: ReactNode; label: string; value: string; sub: ReactNode }) {
+  return <Link to={to} className={`dash-kpi ${tone}`}><i>{icon}</i><div><span>{label}</span><b>{value}</b><small>{sub}</small></div></Link>
 }
 
 export function Dashboard() {
-  const { db, can, canEdit, user, cost } = useApp()
+  const { db, can, canEdit, user } = useApp()
   const t = today()
   const money = can('receivables')
-  const orders = db.orders.map((o) => ({ o, status: orderStatus(db, o), tags: orderTags(orderStatus(db, o)) }))
-  const tagged = (tag: string) => orders.filter((x) => x.tags.includes(tag))
+
+  const orders = db.orders.map((o) => ({ o, status: orderStatus(db, o) })).map((x) => ({ ...x, tags: orderTags(x.status) }))
+  const live = orders.filter((x) => x.status !== 'Cancelled')
+  const open = live.filter((x) => !['Delivered', 'Completed'].includes(x.status))
+  const stages = ORDER_STATUSES.map((name) => ({ name, count: live.filter((x) => x.status === name).length })).filter((s) => s.count)
   const openQuotes = db.quotations.filter((q) => ['Draft', 'Submitted'].includes(q.status))
   const rec = receivables(db).filter((r) => r.outstanding > 0)
   const pay = payables(db).filter((r) => r.outstanding > 0)
-  const overdue = rec.filter((r) => r.overdueDays > 0)
-  const follow = db.followUps.filter((f) => f.status === 'Open' && f.nextDate && can(f.kind === 'Payment' ? 'payment-followups' : 'followups')).sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+  const overdueRec = rec.filter((r) => r.overdueDays > 0), overduePay = pay.filter((r) => r.overdueDays > 0)
+  const owed = sum(rec, (r) => r.outstanding), toPay = sum(pay, (r) => r.outstanding)
   const invoices = db.invoices.filter((i) => !i.cancelled)
-  const profit = cost ? sum(db.orders, (o) => orderProfit(db, o).profit) - sum(db.expenses.filter((e) => !e.salesOrderId), (e) => e.amount) : 0
   const chart = monthly(db, 6)
-  const thisMonth = chart[chart.length - 1], lastMonth = chart[chart.length - 2]
-  const awaiting = db.purchaseOrders.filter((p) => ['Draft', 'Issued', 'Partially Received'].includes(poStatus(db, p))).sort((a, b) => a.expectedDate.localeCompare(b.expectedDate))
-  const toReceive = awaiting.filter((p) => poStatus(db, p) !== 'Draft')
+  const thisMonth = chart[chart.length - 1]
+  const toReceive = db.purchaseOrders.filter((p) => ['Issued', 'Partially Received'].includes(poStatus(db, p)))
   const jobs = db.jobWorks.filter((j) => j.status !== 'Material Received')
-  const readyLines = db.orders.filter((o) => o.approved && !o.cancelled).flatMap((o) => orderProgress(db, o)).filter((p) => p.pending > 0 && stockAt(db, p.item.productId) >= p.pending)
-  const followKey = can('followups') ? 'followups' : 'payment-followups'
-
-  const funnel: [string, number, string][] = [
-    ['Quoted', db.quotations.filter((q) => q.status !== 'Draft' && q.status !== 'Superseded').length, '/quotations'],
-    ['Accepted', db.quotations.filter((q) => q.status === 'Accepted').length, '/quotations?status=Accepted'],
-    ['Ordered', db.quotations.filter((q) => db.orders.some((o) => o.quotationId === q.id && !o.cancelled)).length, '/orders'],
-  ]
+  const follow = db.followUps.filter((f) => f.status === 'Open' && f.nextDate && f.nextDate <= t && can(f.kind === 'Payment' ? 'payment-followups' : 'followups'))
+  const ages = AGES.map((name, i) => ({ name, value: sum(rec.filter((r) => age(r) === name), (r) => r.outstanding), colour: STATUS_COLORS[AGES[i]] }))
   const actions: [string, string, string][] = [['quotations', '/quotations/new', 'New quotation'], ['purchase-orders', '/purchase-orders/new', 'Purchase order'], ['receipts', '/receipts?new=1', 'Customer payment']]
 
-  const pending: { key: string; show: boolean; count: number; text: string; to: string }[] = [
-    { key: 'approve', show: can('orders'), count: orders.filter((x) => x.status === 'Pending Approval').length, text: 'Sales orders awaiting approval', to: '/orders?status=Pending+Approval' },
-    { key: 'submit', show: can('quotations'), count: db.quotations.filter((q) => q.status === 'Draft').length, text: 'Draft quotations to submit', to: '/quotations?status=Draft' },
-    { key: 'late', show: can('purchase-orders'), count: toReceive.filter((p) => p.expectedDate < t).length, text: 'Late supplier deliveries', to: '/purchase-orders?delivery=Supplier+overdue' },
-    { key: 'jobs', show: can('jobwork'), count: jobs.length, text: 'Job works in progress', to: '/jobwork' },
-    { key: 'follow', show: follow.length > 0, count: follow.filter((f) => f.nextDate <= t).length, text: 'Follow-ups due or missed', to: `/${followKey}` },
-  ].filter((p) => p.show && p.count > 0)
+  // The path a sale takes, with what is waiting at each step right now.
+  const flow: [string, string, number, string, ReactNode][] = [
+    ['quotations', 'Quotations open', openQuotes.length, '/quotations?stage=Open', <FileText size={17} />],
+    ['orders', 'Orders running', open.length, '/orders', <ClipboardList size={17} />],
+    ['purchase-orders', 'Material to receive', toReceive.length, '/purchase-orders?delivery=Pending+receipt', <ShoppingCart size={17} />],
+    ['jobwork', 'In processing', jobs.length, '/jobwork', <Cog size={17} />],
+    ['orders', 'To deliver', live.filter((x) => x.tags.includes('Pending delivery')).length, '/orders?stage=Pending+delivery', <Truck size={17} />],
+    ['receivables', 'Payments to collect', rec.length, '/receivables?due=Open', <IndianRupee size={17} />],
+  ]
 
-  const transactions = [
-    ...(can('invoices') ? invoices.map((i) => ({ id: i.id, date: i.date, type: 'Sales invoice', code: i.code, party: cname(db, i.customerId), amount: invoiceInfo(db, i).total, to: `/invoices/${i.id}` })) : []),
-    ...(can('receipts') ? db.receipts.map((r) => ({ id: r.id, date: r.date, type: 'Payment received', code: r.code, party: cname(db, r.customerId), amount: r.amount, to: r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.salesOrderId}` })) : []),
-    ...(can('bills') ? db.bills.map((b) => ({ id: b.id, date: b.date, type: 'Purchase bill', code: b.code, party: sname(db, b.supplierId), amount: billInfo(db, b).total, to: `/bills/${b.id}` })) : []),
-    ...(can('supplier-payments') ? db.supplierPayments.map((p) => ({ id: p.id, date: p.date, type: 'Payment made', code: p.code, party: sname(db, p.supplierId), amount: p.amount, to: `/bills/${p.billId}` })) : []),
-  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)
+  const attention = [
+    { show: money, count: overdueRec.length, text: 'Customer payments overdue', to: '/receivables?status=Overdue', tone: 'red' },
+    { show: can('payables'), count: overduePay.length, text: 'Supplier bills overdue', to: '/due-dates?side=pay', tone: 'red' },
+    { show: can('purchase-orders'), count: toReceive.filter((p) => p.expectedDate < t).length, text: 'Late supplier deliveries', to: '/purchase-orders?delivery=Supplier+overdue', tone: 'amber' },
+    { show: can('orders'), count: orders.filter((x) => x.status === 'Pending Approval').length, text: 'Sales orders waiting for approval', to: '/orders?status=Pending+Approval', tone: 'amber' },
+    { show: can('quotations'), count: db.quotations.filter((q) => q.status === 'Draft').length, text: 'Draft quotations to send', to: '/quotations?status=Draft', tone: 'blue' },
+    { show: follow.length > 0, count: follow.length, text: 'Follow-ups to do today', to: can('followups') ? '/followups' : '/payment-followups', tone: 'blue' },
+  ].filter((a) => a.show && a.count > 0)
+
+  const byCustomer = new Map<string, number>()
+  for (const i of invoices) byCustomer.set(i.customerId, (byCustomer.get(i.customerId) || 0) + invoiceInfo(db, i).total)
+  const top = [...byCustomer].sort((a, b) => b[1] - a[1]).slice(0, 5)
 
   return (
     <>
       <PageHeader title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${user?.name.split(' ')[0]}`} subtitle={`Business overview as on ${fmtDate(t)}`}
         actions={actions.filter(([k]) => canEdit(k)).map(([, to, label]) => <Link key={label} to={to} className="btn"><Plus size={14} />{label}</Link>)} />
-      <Tabs tabs={[
-        { key: 'today', label: 'Overview', content: () => <>
-          <div className="metric-groups">
-            <Group title="Sales" icon={<TrendingUp size={15} />} metrics={[
-              { label: 'Pending quotations', value: openQuotes.length, to: '/quotations?stage=Open', key: 'quotations' },
-              { label: 'Confirmed orders', value: tagged('Confirmed').length, to: '/orders?stage=Confirmed', key: 'orders' },
-              { label: 'Total sales', value: inrShort(sum(invoices, (i) => invoiceInfo(db, i).total)), to: '/invoices', key: 'receivables' },
-            ]} />
-            <Group title="Procurement" icon={<ShoppingBag size={15} />} metrics={[
-              { label: 'Purchase orders', value: db.purchaseOrders.filter((p) => p.status !== 'Cancelled').length, to: '/purchase-orders', key: 'purchase-orders' },
-              { label: 'Orders awaiting material', value: tagged('In procurement').length, to: '/orders?stage=In+procurement', key: 'orders' },
-              { label: 'Pending receipts', value: toReceive.length, to: '/purchase-orders?delivery=Pending+receipt', key: 'purchase-orders' },
-            ]} />
-            <Group title="Operations" icon={<Truck size={15} />} metrics={[
-              { label: 'Orders in processing', value: tagged('In processing').length, to: '/orders?stage=In+processing', key: 'orders' },
-              { label: 'Lines ready for dispatch', value: readyLines.length, to: '/dispatch?readiness=Ready', key: 'dispatch' },
-              { label: 'Pending deliveries', value: tagged('Pending delivery').length, to: '/orders?stage=Pending+delivery', key: 'orders' },
-            ]} />
-            <Group title="Finance" icon={<Wallet size={15} />} metrics={[
-              { label: 'Customer outstanding', value: inrShort(sum(rec, (r) => r.outstanding)), to: '/receivables?due=Open', key: 'receivables' },
-              { label: 'Overdue payments', value: inrShort(sum(overdue, (r) => r.outstanding)), to: '/receivables?status=Overdue', key: 'receivables', tone: overdue.length ? 'alert' : '' },
-              { label: 'Supplier payables', value: inrShort(sum(pay, (r) => r.outstanding)), to: '/payables?due=Open', key: 'payables' },
-              { label: 'Follow-ups scheduled', value: follow.length, to: `/${followKey}`, key: followKey },
-            ]} />
-          </div>
 
-          <div className="grid">
-            {money && <Card className="wide" title="Sales vs purchases (excl. GST)" action={can('reports') && <RLink to="/reports/monthly">Monthly report</RLink>}>
-              <div className="month-summary">
-                <div><span>Sales this month</span><b>{inr(thisMonth.sales)}</b><small>Last month {inrShort(lastMonth.sales)}</small></div>
-                <div><span>Purchases this month</span><b>{inr(thisMonth.purchases)}</b><small>Last month {inrShort(lastMonth.purchases)}</small></div>
-              </div>
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={chart}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e9f0" /><XAxis dataKey="month" fontSize={12} tickLine={false} /><YAxis fontSize={12} width={64} tickFormatter={inrShort} axisLine={false} tickLine={false} /><Tooltip formatter={(v) => inr(Number(v))} /><Legend />
-                  <Bar dataKey="sales" name="Sales" fill="#1f4e9c" radius={[4, 4, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="#8fb0e0" radius={[4, 4, 0, 0]} /></BarChart>
-              </ResponsiveContainer>
-            </Card>}
-            <Card title="Pending activities" flush>
-              <List empty="Nothing needs attention." rows={pending.map((p) => ({ key: p.key, to: p.to, title: p.text, sub: '', right: <b>{p.count}</b> }))} />
-            </Card>
-            {can('quotations') && <Card title="Recent quotations" flush action={<RLink to="/quotations">All</RLink>}>
-              <List empty="No quotations yet." rows={[...db.quotations].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((q) => ({ key: q.id, to: `/quotations/${q.id}`, title: cname(db, q.customerId), sub: `${q.code} · ${inr(docTotals(q).grand)}`, right: <Badge status={q.status} /> }))} />
-            </Card>}
-            {can('orders') && <Card title="Recent orders" flush action={<RLink to="/orders">All</RLink>}>
-              <List empty="No orders yet." rows={[...orders].sort((a, b) => b.o.date.localeCompare(a.o.date)).slice(0, 5).map(({ o, status }) => ({ key: o.id, to: `/orders/${o.id}`, title: cname(db, o.customerId), sub: `${o.code} · ${inr(docTotals(o).grand)}`, right: <Badge status={status} /> }))} />
-            </Card>}
-            {(can('followups') || can('payment-followups')) && <Card title="Follow-ups" flush>
-              <List empty="No follow-ups scheduled." rows={follow.slice(0, 6).map((f) => ({
-                key: f.id, to: f.kind === 'Payment' ? `/invoices/${f.invoiceId}` : f.leadId ? `/leads/${f.leadId}` : `/customers/${f.customerId}?tab=follow`,
-                title: f.customerId ? cname(db, f.customerId) : db.leads.find((l) => l.id === f.leadId)?.company, sub: `${f.kind} · ${f.notes}`,
-                right: <Badge status={f.nextDate < t ? 'Overdue' : f.nextDate === t ? 'Due today' : fmtDate(f.nextDate)} />,
-              }))} />
-            </Card>}
-            {transactions.length > 0 && <Card title="Recent transactions" flush>
-              <List empty="No transactions yet." rows={transactions.map((x) => ({ key: x.id, to: x.to, title: x.party, sub: `${x.type} · ${x.code} · ${fmtDate(x.date)}`, right: <b>{inr(x.amount)}</b> }))} />
-            </Card>}
-          </div>
-        </> },
-        { key: 'insights', label: 'Business insights', content: () => <>
-          {money && can('reports') && <div className="stats"><Link to="/reports/profitability"><span>Profit (invoiced orders less expenses)</span><b className="good">{inrShort(profit)}</b></Link></div>}
-          <div className="grid">
-        {can('quotations') && <Card title="Quotation to order conversion">
-          <div className="bars">{funnel.map(([label, n, to]) => <Link key={label} to={to}><div><span>{label}</span><b>{n} · {funnel[0][1] ? Math.round(n / funnel[0][1] * 100) : 0}%</b></div><i style={{ width: `${funnel[0][1] ? n / funnel[0][1] * 100 : 0}%` }} /></Link>)}</div>
+      <div className="dash-kpis">
+        {money && <Kpi to="/invoices" tone="blue" icon={<TrendingUp size={20} />} label="Total sales" value={inrShort(sum(invoices, (i) => invoiceInfo(db, i).total))} sub={`${inrShort(thisMonth.sales)} this month`} />}
+        {money && <Kpi to="/receivables?due=Open" tone="green" icon={<ArrowDownLeft size={20} />} label="Money to collect" value={inrShort(owed)} sub={<><em>{inrShort(sum(overdueRec, (r) => r.outstanding))}</em> overdue</>} />}
+        {can('payables') && <Kpi to="/due-dates?side=pay" tone="red" icon={<ArrowUpRight size={20} />} label="Money to pay" value={inrShort(toPay)} sub={<><em>{inrShort(sum(overduePay, (r) => r.outstanding))}</em> overdue</>} />}
+        {can('orders') && <Kpi to="/orders" tone="violet" icon={<ClipboardList size={20} />} label="Orders running" value={String(open.length)} sub={`${live.length - open.length} delivered`} />}
+      </div>
+
+      <Card title="Where the work stands">
+        <div className="dash-flow">
+          {flow.filter(([k]) => can(k)).map(([, label, count, to, icon], n) => (
+            <Link key={label} to={to}>{n > 0 && <ChevronRight className="arrow" size={16} />}<i>{icon}</i><b>{count}</b><span>{label}</span></Link>
+          ))}
+        </div>
+      </Card>
+
+      <div className="dash-row wide-left">
+        {money && <Card title="Sales and purchases — last 6 months" action={can('reports') && <RLink to="/reports/monthly">Full report</RLink>}>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={chart} barGap={2} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="#e9ecf2" /><XAxis dataKey="month" fontSize={11.5} tickLine={false} /><YAxis fontSize={11} width={62} tickFormatter={inrShort} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v) => inr(Number(v))} cursor={{ fill: '#f1f4f9' }} /><Legend verticalAlign="top" align="right" height={26} iconType="circle" iconSize={8} itemSorter={null} />
+              <Bar dataKey="sales" name="Sales" fill="#257de0" maxBarSize={22} radius={[4, 4, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="#f47230" maxBarSize={22} radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </Card>}
-
-        {(can('purchase-orders') || can('grn')) && <Card title="Pending procurement — suppliers to deliver" flush action={<RLink to="/purchase-orders">All</RLink>}>
-          <List empty="Nothing pending from suppliers." rows={awaiting.slice(0, 5).map((p) => ({ key: p.id, to: `/purchase-orders/${p.id}`, title: sname(db, p.supplierId), sub: `${p.code} · due ${fmtDate(p.expectedDate)}`, right: <Badge status={p.expectedDate < t ? 'Overdue' : poStatus(db, p)} /> }))} />
-        </Card>}
-
-        {can('jobwork') && <Card title="Processing status" flush action={<RLink to="/jobwork">All</RLink>}>
-          <List empty="No material is out for processing." rows={jobs.slice(0, 5).map((j) => ({ key: j.id, to: `/jobwork?q=${j.code}`, title: `${j.process} · ${pname(db, j.productId)}`, sub: `${j.code} · ${sname(db, j.vendorId)} · due ${fmtDate(j.expectedDate)}`, right: <Badge status={j.status} /> }))} />
-        </Card>}
-
-        {can('orders') && <Card title="Upcoming deliveries" flush action={<RLink to="/orders?stage=Pending+delivery">All</RLink>}>
-          <List empty="No deliveries pending." rows={tagged('Pending delivery').sort((a, b) => a.o.deliveryDate.localeCompare(b.o.deliveryDate)).slice(0, 5).map(({ o, status }) => ({ key: o.id, to: `/orders/${o.id}`, title: cname(db, o.customerId), sub: `${o.code} · deliver by ${fmtDate(o.deliveryDate)}`, right: <Badge status={o.deliveryDate < t ? 'Overdue' : status} /> }))} />
-        </Card>}
-
-        {money && <Card title="Overdue customer payments" flush action={<RLink to="/receivables?status=Overdue">All</RLink>}>
-          <List empty="No overdue payments." rows={overdue.sort((a, b) => b.overdueDays - a.overdueDays).slice(0, 5).map((r) => ({ key: r.id, to: r.link, title: r.party, sub: `${r.code} · due ${fmtDate(r.dueDate)}`, right: <><b>{inr(r.outstanding)}</b><small className="bad">{r.overdueDays} days</small></> }))} />
-        </Card>}
-
-        {money && <Card title="Customer-wise outstanding" action={<RLink to="/receivables">All</RLink>}><PartySummary rows={receivables(db)} limit={5} /></Card>}
-
-        {(money || can('quotations')) && <Card title="Top customers" flush>
-          <List empty="No sales yet." rows={rank(db.orders.filter((o) => !o.cancelled).map((o) => [o.customerId, docTotals(o).grand])).map(([id, v]) => ({ key: id, to: `/customers/${id}`, title: cname(db, id), sub: 'Order value', right: <b>{inrShort(v)}</b> }))} />
-        </Card>}
-
-        {can('suppliers') && <Card title="Top suppliers" flush>
-          <List empty="No purchases yet." rows={rank(db.purchaseOrders.filter((p) => p.status === 'Issued').map((p) => [p.supplierId, docTotals({ items: p.items, otherCharges: p.freight }).grand])).map(([id, v]) => ({ key: id, to: `/suppliers/${id}`, title: sname(db, id), sub: 'Purchase value', right: <b>{inrShort(v)}</b> }))} />
-        </Card>}
-
-        {can('products') && <Card title="Frequently purchased products" flush>
-          <List empty="No purchases yet." rows={rank(db.purchaseOrders.filter((p) => p.status !== 'Cancelled').flatMap((p) => p.items.map((l) => [l.productId, 1] as [string, number]))).map(([id, n]) => ({ key: id, to: `/products/${id}`, title: pname(db, id), sub: A_unit(db, id), right: <b>{n} order{n > 1 ? 's' : ''}</b> }))} />
-        </Card>}
-
-        <Card title="Recent business activity" flush>
-          <List empty="No activity yet." rows={db.activities.filter((a) => can(a.link.split(/[/?]/)[1] || 'dashboard')).slice(0, 8).map((a) => ({ key: a.id, to: a.link, title: a.text, sub: `${fmtDate(a.at)} · ${a.by}` }))} />
+        <Card title="Needs your attention" flush>
+          {attention.length ? <ul className="dash-todo">{attention.map((a) => <li key={a.text}><Link to={a.to}><b className={a.tone}>{a.count}</b><span>{a.text}</span><ChevronRight size={15} /></Link></li>)}</ul> : <Empty text="Nothing needs attention." />}
         </Card>
-          </div>
-        </> },
-      ]} />
+      </div>
+
+      <div className="dash-row">
+        {can('orders') && <Card title="Order status" action={<RLink to="/orders">All orders</RLink>}>
+          {stages.length ? <>
+            <div className="dash-bar" role="img" aria-label={stages.map((s) => `${s.name} ${s.count}`).join(', ')}>
+              {stages.map((s) => <Link key={s.name} to={`/orders?status=${encodeURIComponent(s.name)}`} title={`${s.name}: ${s.count}`} style={{ flexGrow: s.count, background: STATUS_COLORS[s.name] }} />)}
+            </div>
+            <ul className="dash-key">{stages.map((s) => <li key={s.name}><Link to={`/orders?status=${encodeURIComponent(s.name)}`}><i style={{ background: STATUS_COLORS[s.name] }} /><span>{s.name}</span><b>{s.count}</b><small>{Math.round(s.count * 100 / live.length)}%</small></Link></li>)}</ul>
+          </> : <Empty text="No orders yet." />}
+        </Card>}
+
+        {money && <Card title="Money to collect — how late" action={<RLink to="/receivables">Details</RLink>}>
+          {owed > 0 ? <div className="dash-donut">
+            <div className="donut-ring">
+              <ResponsiveContainer width="100%" height={190}>
+                <PieChart>
+                  <Pie data={ages.filter((a) => a.value)} dataKey="value" nameKey="name" innerRadius={58} outerRadius={84} stroke="#fff" strokeWidth={2} startAngle={90} endAngle={-270}>
+                    {ages.filter((a) => a.value).map((a) => <Cell key={a.name} fill={a.colour} />)}
+                  </Pie>
+                  <Tooltip formatter={(v) => inr(Number(v))} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="donut-total"><b>{inrShort(owed)}</b><small>Total</small></div>
+            </div>
+            <ul className="dash-key">{ages.map((a) => <li key={a.name}><div><i style={{ background: a.colour }} /><span>{a.name}</span><b>{inrShort(a.value)}</b></div></li>)}</ul>
+          </div> : <Empty text="Nothing to collect." />}
+        </Card>}
+      </div>
+
+      <div className="dash-row">
+        {money && <Card title="Top customers" action={<RLink to="/customers">All customers</RLink>}>
+          {top.length ? <ul className="dash-top">{top.map(([id, value], n) => <li key={id}><Link to={`/customers/${id}`}><i>{n + 1}</i><span>{cname(db, id)}</span><b>{inrShort(value)}</b><div className="meter"><div style={{ width: `${value * 100 / top[0][1]}%` }} /></div></Link></li>)}</ul> : <Empty text="No sales yet." />}
+        </Card>}
+
+        {can('orders') && <Card title="Latest orders" flush action={<RLink to="/orders">All orders</RLink>}>
+          {live.length ? <ul className="list">{[...live].sort((a, b) => b.o.date.localeCompare(a.o.date)).slice(0, 5).map(({ o, status }) => (
+            <li key={o.id}><div><RLink to={`/orders/${o.id}`}>{cname(db, o.customerId)}</RLink><small>{o.code} · {inr(docTotals(o).grand)}</small></div><div className="right"><Badge status={status} /></div></li>
+          ))}</ul> : <Empty text="No orders yet." />}
+        </Card>}
+      </div>
     </>
   )
 }
-
-const A_unit = (db: ReturnType<typeof useApp>['db'], id: string) => db.products.find((p) => p.id === id)?.code || ''
