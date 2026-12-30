@@ -1,7 +1,7 @@
 /** Receivables, payables, receipts, due-date tracking and expenses. */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { IndianRupee, Plus, PhoneCall, AlarmClock, CalendarClock, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
+import { IndianRupee, Plus, PhoneCall, AlarmClock, CalendarClock, TrendingUp, TriangleAlert, Wallet, Banknote, Landmark, ScrollText, Smartphone, Undo2 } from 'lucide-react'
 import type { DB, Expense } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, billInfo, fmtDate, inr, invoiceInfo, sum, today } from '../domain/calc'
@@ -89,6 +89,8 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
 export const Receivables = () => <Ledger side="receivable" />
 export const Payables = () => <Ledger side="payable" />
 
+const MODE_ICONS: Record<string, typeof Wallet> = { Cash: Banknote, Cheque: ScrollText, UPI: Smartphone }
+
 export function Receipts() {
   const { db, run, confirm } = useApp()
   const [params] = useSearchParams()
@@ -97,14 +99,39 @@ export function Receipts() {
     <>
       <PageHeader title="Payment Receipts" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record payment</Button>} />
       <DataTable name="payment-receipts" rows={db.receipts} date={(r) => r.date} link={(r) => r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.salesOrderId}`}
+        summary={({ without, selected, select }) => {
+          // The cards follow the customer, date and search filters; clicking one picks a payment mode.
+          const list = without('mode')
+          const total = sum(list, (r) => r.amount)
+          const modes = [...new Set(list.map((r) => r.mode))].map((m) => ({ mode: m, mine: list.filter((r) => r.mode === m) }))
+            .sort((a, b) => sum(b.mine, (r) => r.amount) - sum(a.mine, (r) => r.amount)).slice(0, 4)
+          return (
+            <div className="due-cards modes">
+              {[{ mode: '', mine: list }, ...modes].map(({ mode, mine }) => {
+                const value = sum(mine, (r) => r.amount)
+                const share = value * 100 / (total || 1)
+                const on = !!mode && selected.mode === mode
+                const Icon = MODE_ICONS[mode] ?? (mode ? Landmark : Wallet)
+                return (
+                  <button key={mode || 'all'} type="button" className={on ? 'on' : ''} aria-pressed={on} title="Click to filter the table" onClick={() => select('mode', on ? '' : mode)}>
+                    <span className="due-top"><i><Icon size={17} /></i><em>{mine.length} receipt{mine.length === 1 ? '' : 's'}</em></span>
+                    <span>{mode ? `By ${mode}` : 'Total received'}</span><b>{inr(value)}</b>
+                    <span className="due-bar"><span style={{ width: `${share}%` }} /></span>
+                    <small>{Math.round(share)}% of received</small>
+                  </button>
+                )
+              })}
+            </div>
+          )
+        }}
         columns={[
-          { label: 'Receipt', get: (r) => r.code }, { label: 'Date', get: (r) => r.date, type: 'date' }, { label: 'Customer', get: (r) => cname(db, r.customerId) }, { label: 'Invoice', get: (r) => A.byId(db.invoices, r.invoiceId)?.code || A.byId(db.orders, r.salesOrderId)?.code || '' },
-          { label: 'Mode', get: (r) => r.mode }, { label: 'Reference', get: (r) => r.reference }, { label: 'Amount', get: (r) => r.amount, type: 'money', total: true },
+          { label: 'Receipt', get: (r) => r.code }, { label: 'Date', get: (r) => r.date, type: 'date' }, { label: 'Customer', get: (r) => cname(db, r.customerId) }, { label: 'Invoice / Order', get: (r) => A.byId(db.invoices, r.invoiceId)?.code || A.byId(db.orders, r.salesOrderId)?.code || '' },
+          { label: 'Mode', get: (r) => r.mode, render: (r) => <span className="kind mode">{r.mode}</span> }, { label: 'Reference', get: (r) => r.reference }, { label: 'Amount', get: (r) => r.amount, type: 'money', total: true },
         ]}
         filters={[{ key: 'mode', label: 'Mode', get: (r) => r.mode }, { key: 'customer', label: 'Customer', get: (r) => cname(db, r.customerId) }]}
         actions={(r) => <>
           <DocButton kind="receipt" id={r.id} small label="Print" />
-          <Button small variant="ghost" onClick={() => confirm({ title: `Reverse ${r.code}?`, message: `${inr(r.amount)} will be added back to the invoice outstanding. Use this only for a wrong entry.`, label: 'Reverse', danger: true, onYes: () => run((d) => A.reverseReceipt(d, r.id), 'Receipt reversed') })}>Reverse</Button>
+          <Button small className="reverse" icon={<Undo2 size={13} />} onClick={() => confirm({ title: `Reverse ${r.code}?`, message: `${inr(r.amount)} will be added back to the invoice outstanding. Use this only for a wrong entry.`, label: 'Reverse', danger: true, onYes: () => run((d) => A.reverseReceipt(d, r.id), 'Receipt reversed') })}>Reverse</Button>
         </>} />
       {open && <ReceiptModal onClose={() => setOpen(false)} />}
     </>

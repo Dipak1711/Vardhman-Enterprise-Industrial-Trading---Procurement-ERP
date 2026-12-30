@@ -576,3 +576,9 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .kind.out { background: #fdecec; color: #b42318; }
 #page-exports:empty { display: none; }
 .export-btn > .btn { padding-inline: 16px; border-radius: 10px; font-weight: 600; box-shadow: 0 1px 2px rgb(16 24 40 / .05); }
+.due-cards.modes > button:nth-child(2) { --tone: #0e9f7e; }
+.due-cards.modes > button:nth-child(3) { --tone: #8b5cf6; }
+.due-cards.modes > button:nth-child(4) { --tone: #d9820b; }
+.due-cards.modes > button:nth-child(5) { --tone: #d6568a; }
+.kind.mode { background: #eef2f9; color: #34456b; }
+.table-card .row-actions .btn.reverse { background: #fdecec; border-color: #f6caca; color: #b42318; font-weight: 600; }
