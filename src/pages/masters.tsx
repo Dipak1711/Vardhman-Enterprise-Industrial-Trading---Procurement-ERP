@@ -34,6 +34,7 @@ const leadFields = (db: DB): Field[] => [
   { key: 'mobile', label: 'Mobile number', type: 'tel', required: true, section: 'Company' },
   { key: 'email', label: 'Email', type: 'email', section: 'Company' },
   { key: 'industry', label: 'Industry', type: 'select', options: INDUSTRIES, section: 'Company' },
+  { key: 'items', label: 'Product and quantity', type: 'products', section: 'Products wanted' },
   { key: 'address', label: 'Address', section: 'Address' }, ...addressFields('Address'),
   { key: 'source', label: 'Lead source', type: 'select', options: LEAD_SOURCES, required: true, section: 'Sales' },
   { key: 'salesId', label: 'Assigned salesperson', type: 'select', options: salesOptions(db), required: true, section: 'Sales' },
@@ -47,7 +48,7 @@ export function Leads() {
   const { db, user } = useApp()
   return <MasterPage<Lead> title="Leads" subtitle="Prospects and their follow-ups" collection="leads" noun="lead" prefix="LD" dupKey="company" rows={db.leads}
     link={(r) => `/leads/${r.id}`} fields={leadFields(db)} searchText={(r) => `${r.email} ${r.mobile} ${r.city}`} date={(r) => r.createdAt}
-    blank={() => ({ company: '', contact: '', mobile: '', email: '', address: '', city: '', state: 'Maharashtra', country: 'India', industry: '', source: 'Website', salesId: user?.role === 'Sales' ? user.id : '', priority: 'Medium', status: 'New', nextFollowUp: '', notes: '', createdAt: today() })}
+    blank={() => ({ company: '', contact: '', mobile: '', email: '', address: '', city: '', state: 'Maharashtra', country: 'India', industry: '', source: 'Website', salesId: user?.role === 'Sales' ? user.id : '', priority: 'Medium', status: 'New', nextFollowUp: '', notes: '', items: [], createdAt: today() })}
     columns={[
       { label: 'Lead', get: (r) => r.code }, { label: 'Company', get: (r) => r.company }, { label: 'Contact', get: (r) => r.contact }, { label: 'Mobile', hide: true, get: (r) => r.mobile },
       { label: 'Source', hide: true, get: (r) => r.source }, { label: 'Salesperson', get: (r) => ename(db, r.salesId) }, { label: 'Priority', get: (r) => r.priority, type: 'status' },
@@ -68,7 +69,7 @@ export function LeadDetail() {
   const history = db.followUps.filter((f) => f.leadId === lead.id)
   const customer = A.byId(db.customers, lead.customerId)
   const convert = () => { const r = run((d) => A.convertLead(d, lead.id), 'Lead converted to customer'); if (r) nav(`/customers/${r.value}`) }
-  const quote = () => { const r = run((d) => A.convertLead(d, lead.id)); if (r) nav(`/quotations/new?customer=${r.value}`) }
+  const quote = () => { const r = run((d) => A.convertLead(d, lead.id)); if (r) nav(`/quotations/new?customer=${r.value}&lead=${lead.id}`) }
   return (
     <>
       <PageHeader title={lead.company} status={lead.status} subtitle={`${lead.code} · created ${fmtDate(lead.createdAt)}`} actions={<>
@@ -83,6 +84,10 @@ export function LeadDetail() {
           ['Industry', lead.industry], ['Source', lead.source], ['Salesperson', ename(db, lead.salesId)], ['Priority', lead.priority], ['Next follow-up', fmtDate(lead.nextFollowUp)],
           ['Customer record', customer && <RLink to={`/customers/${customer.id}`}>{customer.code}</RLink>], ['Notes', lead.notes]]} />
       </Card>
+      {lead.items?.some((l) => l.productId) && <Card title="Products wanted" flush>
+        <table><thead><tr><th>Product</th><th className="num">Quantity</th></tr></thead>
+          <tbody>{lead.items.filter((l) => l.productId).map((l) => <tr key={l.id}><td><RLink to={`/products/${l.productId}`}>{pname(db, l.productId)}</RLink></td><td className="num">{l.qty} {l.unit}</td></tr>)}</tbody></table>
+      </Card>}
       <Card title="Communication history" flush>
         {history.length ? <ul className="feed">{history.map((f) => <li key={f.id}><div><b>{f.mode}</b> · {fmtDate(f.date)} · {ename(db, f.assignedId)} <Badge status={f.status} /></div><p>{f.notes}</p>{f.nextDate && <small>Next follow-up: {fmtDate(f.nextDate)}</small>}</li>)}</ul> : <Empty text="No communication recorded yet." />}
       </Card>

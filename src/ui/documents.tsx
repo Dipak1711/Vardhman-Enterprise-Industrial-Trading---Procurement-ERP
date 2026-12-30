@@ -7,6 +7,7 @@ import { billInfo, docTotals, fmtDate, inr, invoiceInfo, lineAmounts } from '../
 import { byId } from '../domain/actions'
 import { useApp } from '../app/store'
 import { Button } from './ui'
+import { downloadQuotationPdf, pdfText, QuotationSheet } from './quotation-sheet'
 
 export interface DocModel {
   title: string; number: string; settings: Settings; landscape?: boolean
@@ -101,9 +102,6 @@ export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
     parties: [party('Received from', c, c?.billingAddress)], totals: [['Invoice value', inr(inv ? invoiceInfo(db, inv).total : 0)], ['Balance', inr(inv ? invoiceInfo(db, inv).outstanding : 0)], ['Amount Received', inr(r.amount)]], notes: r.notes }
 }
 
-/** Standard PDF fonts have no rupee sign, so it is written as "Rs.". */
-const pdfText = (s: string) => s.replace(/₹/g, 'Rs. ').replace(/[—–]/g, '-').replace(/[^\x09\x0a\x20-\xff]/g, '')
-
 export async function downloadPdf(m: DocModel) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const pdf = new jsPDF({ orientation: m.landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' })
@@ -189,6 +187,9 @@ export function DocButton({ kind, id, label = 'Print / PDF', small, variant }: {
   const { db, toast } = useApp()
   const [open, setOpen] = useState(false)
   const model = open ? buildDoc(db, kind, id) : null
+  // Quotations print and download in the same format as they appear on screen.
+  const quotation = kind === 'quotation' ? byId(db.quotations, id) : undefined
+  const pdf = () => quotation ? downloadQuotationPdf(db, quotation) : downloadPdf(model!)
   return (
     <>
       <Button small={small} variant={variant} icon={<Printer size={14} />} onClick={() => setOpen(true)}>{label}</Button>
@@ -199,10 +200,10 @@ export function DocButton({ kind, id, label = 'Print / PDF', small, variant }: {
             <b>{model.title} {model.number}</b>
             <div className="grow" />
             <Button icon={<Printer size={15} />} onClick={() => window.print()}>Print</Button>
-            <Button variant="primary" icon={<Download size={15} />} onClick={() => downloadPdf(model).then(() => toast('PDF downloaded')).catch((e) => toast(`Could not create the PDF: ${e.message}`, true))}>Download PDF</Button>
+            <Button variant="primary" icon={<Download size={15} />} onClick={() => pdf().then(() => toast('PDF downloaded')).catch((e) => toast(`Could not create the PDF: ${e.message}`, true))}>Download PDF</Button>
             <Button variant="ghost" icon={<X size={16} />} onClick={() => setOpen(false)}>Close</Button>
           </div>
-          <Paper m={model} />
+          {quotation ? <QuotationSheet q={quotation} /> : <Paper m={model} />}
         </div>, document.body)}
     </>
   )

@@ -4,12 +4,13 @@ import { Paperclip, X } from 'lucide-react'
 import type { Attachment } from '../data/types'
 import { useApp } from '../app/store'
 import { Button, Modal, MultiSelect, SearchSelect, type Option } from './ui'
+import { LineEditor } from './lines'
 
 export type Values = Record<string, any>
 export interface Field {
   key: string
   label: string
-  type?: 'text' | 'number' | 'date' | 'email' | 'tel' | 'gstin' | 'select' | 'search' | 'multi' | 'textarea' | 'files' | 'checkbox'
+  type?: 'text' | 'number' | 'date' | 'email' | 'tel' | 'gstin' | 'select' | 'search' | 'multi' | 'textarea' | 'files' | 'checkbox' | 'products'
   options?: (string | Option)[] | ((v: Values) => (string | Option)[])
   required?: boolean
   section?: string
@@ -66,6 +67,7 @@ export function FileInput({ value = [], onChange }: { value?: Attachment[]; onCh
 }
 
 export function FormFields({ fields, values, errors, set }: { fields: Field[]; values: Values; errors: Record<string, string>; set: (patch: Values) => void }) {
+  const { db } = useApp()
   const sections: [string, Field[]][] = []
   for (const f of fields) {
     if (f.show && !f.show(values)) continue
@@ -80,7 +82,7 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
           {name && <legend>{name}</legend>}
           <div className="form-grid">
             {list.map((f) => {
-              const value = values[f.key] ?? (f.type === 'multi' ? [] : '')
+              const value = values[f.key] ?? (f.type === 'multi' || f.type === 'products' ? [] : '')
               const change = (x: any) => set({ [f.key]: x, ...f.fill?.(x, values) })
               const options = opts(typeof f.options === 'function' ? f.options(values) : f.options || [])
               const bad = errors[f.key] ? 'invalid' : ''
@@ -95,6 +97,7 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
               else if (f.type === 'search') input = <SearchSelect value={value} options={options} onChange={change} placeholder={placeholder} invalid={!!bad} disabled={f.readOnly} />
               else if (f.type === 'multi') input = <MultiSelect value={value} options={options} onChange={change} />
               else if (f.type === 'textarea') input = <textarea className={bad} rows={3} value={value} readOnly={f.readOnly} onChange={(e) => change(e.target.value)} />
+              else if (f.type === 'products') input = <LineEditor db={db} lines={value} onChange={change} hidePrice />
               else if (f.type === 'files') input = <FileInput value={values[f.key]} onChange={change} />
               else if (f.type === 'checkbox') input = <input type="checkbox" checked={!!value} onChange={(e) => change(e.target.checked)} />
               else input = (
@@ -104,7 +107,7 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
                   onChange={(e) => change(f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : f.type === 'gstin' ? e.target.value.toUpperCase() : e.target.value)}
                 />)
               return (
-                <div key={f.key} className={`field ${f.span || ['textarea', 'multi', 'files'].includes(f.type || '') ? 'span' : ''}`}>
+                <div key={f.key} className={`field ${f.span || ['textarea', 'multi', 'files', 'products'].includes(f.type || '') ? 'span' : ''}`}>
                   <label>{f.label}{f.required && <b> *</b>}</label>
                   {input}
                   {errors[f.key] ? <em>{errors[f.key]}</em> : f.hint && <small>{f.hint}</small>}

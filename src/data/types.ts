@@ -9,6 +9,8 @@ export interface Lead {
   address: string; city: string; state: string; country: string; industry: string; source: string
   salesId: string; priority: string; status: string; nextFollowUp: string; notes: string
   customerId?: string; createdAt: string
+  /** What the lead asked for: product and quantity only, priced later on the quotation. */
+  items?: Line[]
 }
 
 export interface Customer {

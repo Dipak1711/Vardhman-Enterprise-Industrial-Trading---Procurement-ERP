@@ -1,15 +1,16 @@
 /** Customer quotations, sales orders, sales invoices and follow-ups. */
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Ban, Check, CopyPlus, IndianRupee, Pencil, Plus, Send, ShoppingCart, Trash2, X } from 'lucide-react'
+import { Ban, Check, IndianRupee, Pencil, Plus, Send, ShoppingCart, Trash2, X } from 'lucide-react'
 import type { DB, FollowUp, Line, Quotation, SalesOrder } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, docTotals, fmtDate, inr, invoiceInfo, lineAmounts, ORDER_STATUSES, orderProgress, orderStatus, PAYMENT_TERMS, today } from '../domain/calc'
 import { useApp } from '../app/store'
-import { Badge, Button, Card, Empty, Info, PageHeader, RLink } from '../ui/ui'
+import { Badge, Button, Card, Empty, PageHeader, RLink } from '../ui/ui'
 import { DataTable } from '../ui/table'
 import { FormFields, FormModal, useForm, type Field } from '../ui/form'
 import { DocButton } from '../ui/documents'
+import { QuotationSheet } from '../ui/quotation-sheet'
 import { LineEditor, Totals } from '../ui/lines'
 import { offersFor, priceFrom, SupplierOffers } from './supplier-quotes'
 import { cname, customerOptions, ename, FollowUpModal, pname, ReceiptModal, useRemove } from './common'
@@ -48,6 +49,13 @@ export function Quotations() {
   )
 }
 
+/** What a lead asked for, as quotation lines priced from the best supplier. A customer who came from a lead and has no quotation yet gets the same. */
+function wantedLines(db: DB, customerId: string, leadId?: string | null): Line[] {
+  const lead = A.byId(db.leads, leadId || '') || (db.quotations.some((q) => q.customerId === customerId) ? undefined
+    : db.leads.find((l) => l.customerId === customerId && l.items?.some((i) => i.productId)))
+  return (lead?.items || []).filter((i) => i.productId && i.qty > 0).map((i) => ({ ...i, id: A.uid(), ...startingPrice(db, i.productId) }))
+}
+
 export function QuotationEditor() {
   const { db, run, toast, cost } = useApp()
   const { id } = useParams()
@@ -56,12 +64,12 @@ export function QuotationEditor() {
   const existing = A.byId(db.quotations, id)
   const startCustomer = params.get('customer') || ''
   const terms = (cid?: string) => A.byId(db.customers, cid)?.paymentTerms || '30 Days'
-  const [lines, setLines] = useState<Line[]>(() => existing ? structuredClone(existing.items) : [])
+  const [lines, setLines] = useState<Line[]>(() => existing ? structuredClone(existing.items) : wantedLines(db, startCustomer, params.get('lead')))
   // Only one product's suppliers are compared at a time.
   const [open, setOpen] = useState('')
   const comparing = cost ? lines.find((l) => l.id === open && l.productId) : undefined
   const fields: Field[] = [
-    { key: 'customerId', label: 'Customer', type: 'search', required: true, options: customerOptions(db), fill: (v) => ({ paymentTerms: terms(v), inquiryId: '' }) },
+    { key: 'customerId', label: 'Customer', type: 'search', required: true, options: customerOptions(db), fill: (v) => { if (!existing) setLines((now) => now.length ? now : wantedLines(db, v)); return { paymentTerms: terms(v), inquiryId: '' } } },
     { key: 'date', label: 'Date', type: 'date', required: true },
     { key: 'validUntil', label: 'Valid until', type: 'date', required: true },
     { key: 'paymentTerms', label: 'Payment terms', type: 'select', options: PAYMENT_TERMS, required: true },
@@ -79,7 +87,7 @@ export function QuotationEditor() {
     deliveryTerms: db.settings.deliveryTerms, currency: 'INR', overallDiscountPct: 0, otherCharges: 0, notes: '', terms: db.settings.quoteTerms,
   })
   if (id && !existing) return <NotFound />
-  if (existing && existing.status !== 'Draft') return <Card><Empty text={`Only draft quotations can be edited. Open ${existing.code} and use "Revise".`} /></Card>
+  if (existing && existing.status !== 'Draft') return <Card><Empty text={`${existing.code} has been sent, so it cannot be edited. Make a new quotation instead.`} /></Card>
   const doc = { items: lines, overallDiscountPct: Number(form.values.overallDiscountPct) || 0, otherCharges: Number(form.values.otherCharges) || 0 }
   const save = (submit: boolean) => {
     if (!form.check()) return toast('Please correct the highlighted fields.', true)
@@ -119,24 +127,21 @@ export function QuotationDetail() {
   if (!q) return <NotFound />
   const order = db.orders.find((o) => o.quotationId === q.id && !o.cancelled)
   const revisions = db.quotations.filter((x) => x.baseCode === q.baseCode).sort((a, b) => a.revision - b.revision)
-  const mark = (s: 'Submitted' | 'Accepted' | 'Rejected') => confirm({ title: `Mark ${q.code} as ${s}?`, message: s === 'Submitted' ? 'Use this once you have sent the quotation to the customer. It can then only be changed through a revision.' : `This records the customer's decision.`, label: `Mark ${s}`, onYes: () => run((d) => A.setQuotationStatus(d, q.id, s), `Quotation ${s.toLowerCase()}`) })
+  const sums = docTotals(q)
+  const mark = (s: 'Submitted' | 'Accepted' | 'Rejected') => confirm({ title: `Mark ${q.code} as ${s}?`, message: s === 'Submitted' ? 'Use this once you have sent the quotation to the customer. It can then no longer be changed.' : `This records the customer's decision.`, label: `Mark ${s}`, onYes: () => run((d) => A.setQuotationStatus(d, q.id, s), `Quotation ${s.toLowerCase()}`) })
   return (
     <>
-      <PageHeader title={q.code} status={q.status} subtitle={<><RLink to={`/customers/${q.customerId}`}>{cname(db, q.customerId)}</RLink> · {fmtDate(q.date)} · {inr(docTotals(q).grand)}</>} actions={<>
+      <PageHeader title={q.code} status={q.status} actions={<>
         <DocButton kind="quotation" id={q.id} />
         {q.status === 'Draft' && <><Button icon={<Pencil size={14} />} onClick={() => nav(`/quotations/${q.id}/edit`)}>Edit</Button><Button variant="primary" icon={<Send size={14} />} onClick={() => mark('Submitted')}>Submit</Button></>}
         {q.status === 'Submitted' && <><Button variant="primary" icon={<Check size={14} />} onClick={() => mark('Accepted')}>Accepted</Button><Button icon={<X size={14} />} onClick={() => mark('Rejected')}>Rejected</Button></>}
-        {['Draft', 'Submitted', 'Rejected'].includes(q.status) && <Button icon={<CopyPlus size={14} />} onClick={() => { const r = run((d) => A.reviseQuotation(d, q.id), 'Revision created'); if (r) nav(`/quotations/${r.value}/edit`) }}>Revise</Button>}
         {q.status === 'Accepted' && !order && <Button variant="primary" icon={<ShoppingCart size={14} />} onClick={() => setConvert(true)}>Convert to sales order</Button>}
         {q.status === 'Draft' && <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('quotations', q.id, 'quotation', () => nav('/quotations'))}>Delete</Button>}
       </>} />
       {order && <div className="note">Converted to sales order <RLink to={`/orders/${order.id}`}>{order.code}</RLink>.</div>}
-      <Card><Info items={[['Valid until', fmtDate(q.validUntil)], ['Payment terms', q.paymentTerms], ['Delivery terms', q.deliveryTerms], ['Currency', q.currency], ['Notes', q.notes]]} /></Card>
-      <Card title="Products" flush><LineTable items={q.items} /></Card>
-      <div className="split">
-        <Card title="Revisions" flush><table><tbody>{revisions.map((r) => <tr key={r.id}><td>{r.id === q.id ? <b>{r.code}</b> : <RLink to={`/quotations/${r.id}`}>{r.code}</RLink>}</td><td>{fmtDate(r.date)}</td><td className="num">{inr(docTotals(r).grand)}</td><td><Badge status={r.status} /></td></tr>)}</tbody></table></Card>
-        <Card title="Summary"><Totals doc={q} showProfit={cost} /></Card>
-      </div>
+      <QuotationSheet q={q} />
+      {cost && sums.cost > 0 && <p className="private-note">Only you see this — estimated margin <b>{inr(sums.profit)}</b> ({sums.taxable ? (sums.profit / sums.taxable * 100).toFixed(1) : 0}%). It is not on the customer's copy.</p>}
+      {revisions.length > 1 && <p className="private-note">Other versions: {revisions.filter((r) => r.id !== q.id).map((r) => <span key={r.id}><RLink to={`/quotations/${r.id}`}>{r.code}</RLink> ({r.status}) </span>)}</p>}
       {convert && <FormModal title="Convert to sales order" submitLabel="Create sales order" onClose={() => setConvert(false)}
         fields={[{ key: 'customerPO', label: 'Customer PO number', required: true }, { key: 'deliveryDate', label: 'Delivery date', type: 'date', required: true }]}
         initial={{ customerPO: `TEST-PO-${q.code.slice(-4)}`, deliveryDate: addDays(today(), 21) }}

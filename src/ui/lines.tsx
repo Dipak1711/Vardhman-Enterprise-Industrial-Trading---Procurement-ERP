@@ -30,7 +30,7 @@ export function LineEditor({ db, lines, onChange, buying, price, hidePrice, rowA
                     patch(l.id, { productId: v, description: `${p.name} — ${p.specs}`, unit: p.unit, gstRate: p.gstRate, ...price?.(v) })
                   }} />
                   {/* A product never bought or quoted has no price to fill in, so ask for it here. */}
-                  {hidePrice && l.productId && !price?.(l.productId).rate && <label className="ask-price">Price for 1 {l.unit} (₹){num(l, 'rate')}</label>}
+                  {hidePrice && price && l.productId && !price(l.productId).rate && <label className="ask-price">Price for 1 {l.unit} (₹){num(l, 'rate')}</label>}
                 </td>
                 <td>{num(l, 'qty')}</td>
                 <td>{l.unit}</td>
