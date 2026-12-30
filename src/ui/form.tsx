@@ -1,5 +1,5 @@
 /** Schema-driven forms with validation, used by every module. */
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import type { Attachment } from '../data/types'
 import { useApp } from '../app/store'
@@ -19,6 +19,8 @@ export interface Field {
   readOnly?: boolean
   placeholder?: string | ((v: Values) => string)
   show?: (v: Values) => boolean
+  /** Full-width help shown under this field. */
+  below?: (v: Values) => ReactNode
   /** Extra values to set when this field changes (auto-fill). */
   fill?: (value: any, v: Values) => Values
 }
@@ -107,11 +109,13 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
                   onChange={(e) => change(f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : f.type === 'gstin' ? e.target.value.toUpperCase() : e.target.value)}
                 />)
               return (
-                <div key={f.key} className={`field ${f.span || ['textarea', 'multi', 'files', 'products'].includes(f.type || '') ? 'span' : ''}`}>
+                <Fragment key={f.key}><div className={`field ${f.span || ['textarea', 'multi', 'files', 'products'].includes(f.type || '') ? 'span' : ''}`}>
                   <label>{f.label}{f.required && <b> *</b>}</label>
                   {input}
                   {errors[f.key] ? <em>{errors[f.key]}</em> : f.hint && <small>{f.hint}</small>}
                 </div>
+                {f.below && <div className="field span">{f.below(values)}</div>}
+                </Fragment>
               )
             })}
           </div>

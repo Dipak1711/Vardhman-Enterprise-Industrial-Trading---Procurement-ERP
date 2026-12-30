@@ -215,7 +215,7 @@ input.qty { max-width: 110px; }
 .modal.wide { max-width: 940px; } .modal.small { max-width: 440px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .modal-body { padding: 18px; }
-.modal-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: #fff; border-radius: 0 0 12px 12px; }
+.modal-foot { position: sticky; bottom: -5vh; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: #fff; border-radius: 0 0 12px 12px; }
 .toasts { position: fixed; right: 16px; bottom: 16px; z-index: 300; display: flex; flex-direction: column; gap: 8px; max-width: min(400px, 90vw); }
 .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 9px; box-shadow: 0 10px 28px rgba(20,44,84,.16); }
 .toast > svg { flex: none; color: var(--green); }
@@ -584,3 +584,16 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .due-cards.when > button:nth-child(3) { --tone: #8b5cf6; }
 .due-cards.when > button:nth-child(4) { --tone: #4361ee; }
 .due-cards.when b { margin-bottom: 0; }
+.price-history { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fafbfd; }
+.price-history.empty { color: var(--muted); font-size: 13px; }
+.price-history h4 { margin: 0 0 8px; font-size: 13.5px; }
+.price-history table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+.price-history th, .price-history td { padding: 7px 10px; border: 1px solid #eef1f6; text-align: left; }
+.price-history th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.price-history .num { text-align: right; white-space: nowrap; }
+.price-history tr.on td { background: #eef4ff; }
+.price-history em.badge { display: inline-block; margin: 0 0 0 6px; font-style: normal; font-size: 11.5px; }
+.price-history .more { color: #b42318; }
+.price-history .ask { margin: 10px 0 4px; padding: 9px 12px; border-radius: 8px; background: #fdf5e3; border: 1px solid #f2ddb0; font-size: 13px; }
+.price-history .ask.good { background: #ecf9f2; border-color: #bfe6d1; }
+.price-history small { color: var(--muted); font-size: 11.5px; }

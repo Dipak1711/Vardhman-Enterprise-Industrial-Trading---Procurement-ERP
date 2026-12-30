@@ -30,6 +30,39 @@ function withDefaults(db: DB, v: Values): Values {
   return { ...next, ...startingRate(db, next) }
 }
 
+/** What each supplier last quoted for the chosen product, to bargain with while entering a new price. */
+function PriceHistory({ v }: { v: Values }) {
+  const { db } = useApp()
+  if (!v.productId) return null
+  const past = offersFor({ ...db, supplierQuotes: db.supplierQuotes.filter((q) => q.id !== v.id) }, v.productId)
+    .map((q) => ({ q, each: quoteCalc(q).unitLanded })).sort((a, b) => a.each - b.each)
+  if (!past.length) return <div className="price-history empty">No earlier price for this product from any supplier.</div>
+  const n = (k: string) => Number(v[k]) || 0
+  const now = quoteCalc({ qty: n('qty') || 1, unitRate: n('unitRate'), discountPct: n('discountPct'), gstRate: 0, freight: n('freight'), packing: n('packing'), other: n('other') }).unitLanded
+  const best = past[0]
+  const more = now - best.each
+  return (
+    <div className="price-history">
+      <h4>Last price from each supplier</h4>
+      <table>
+        <thead><tr><th>Supplier</th><th>Quoted on</th><th className="num">Price per unit</th><th className="num">Compare</th></tr></thead>
+        <tbody>{past.map(({ q, each }, i) => (
+          <tr key={q.id} className={q.supplierId === v.supplierId ? 'on' : ''}>
+            <td>{sname(db, q.supplierId)}{q.supplierId === v.supplierId && <em className="badge blue">Selected</em>}</td>
+            <td>{fmtDate(q.date)}</td>
+            <td className="num"><b>{inr(each)}</b></td>
+            <td className="num">{i === 0 ? <em className="badge green">Lowest</em> : <span className="more">{inr(each - best.each)} more</span>}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      {now > 0 && (more > 0.005
+        ? <p className="ask">Price entered now is <b>{inr(now)}</b>. {sname(db, best.q.supplierId)} gave <b>{inr(best.each)}</b> on {fmtDate(best.q.date)}. Ask for this price and save <b>{inr(more * (n('qty') || 1))}</b> on {n('qty') || 1} unit{(n('qty') || 1) === 1 ? '' : 's'}.</p>
+        : <p className="ask good">Price entered now is <b>{inr(now)}</b>. This is as low as the lowest price received before.</p>)}
+      <small>Price per unit includes discount, freight and charges, without GST.</small>
+    </div>
+  )
+}
+
 export function SupplierQuoteModal({ initial, onClose }: { initial: Values; onClose: () => void }) {
   const { db, run } = useApp()
   const fields: Field[] = [
@@ -37,7 +70,7 @@ export function SupplierQuoteModal({ initial, onClose }: { initial: Values; onCl
     { key: 'ref', label: 'Supplier quotation reference', section: 'Quotation' },
     { key: 'date', label: 'Quotation date', type: 'date', required: true, section: 'Quotation' },
     { key: 'validUntil', label: 'Valid until', type: 'date', required: true, section: 'Quotation' },
-    { key: 'productId', label: 'Product', type: 'search', required: true, section: 'Product', span: true, options: productOptions(db), fill: (x, v) => ({ gstRate: String(A.byId(db.products, x)!.gstRate), ...(!v.id && !v.copiedFromId ? startingRate(db, { ...v, productId: x }) : {}) }) },
+    { key: 'productId', label: 'Product', type: 'search', required: true, section: 'Product', span: true, options: productOptions(db), below: (v) => <PriceHistory v={v} />, fill: (x, v) => ({ gstRate: String(A.byId(db.products, x)!.gstRate), ...(!v.id && !v.copiedFromId ? startingRate(db, { ...v, productId: x }) : {}) }) },
     { key: 'qty', label: 'Quantity', type: 'number', required: true, section: 'Price' },
     { key: 'unitRate', label: 'Unit rate (₹)', type: 'number', required: true, section: 'Price', fill: () => ({ rateFrom: '' }) },
     { key: 'discountPct', label: 'Discount (%)', type: 'number', section: 'Price' },
