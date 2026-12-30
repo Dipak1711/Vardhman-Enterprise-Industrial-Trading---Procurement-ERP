@@ -17,6 +17,15 @@ export interface Column<T> {
 }
 export interface Filter<T> { key: string; label: string; get: (r: T) => string | string[]; options?: string[] }
 
+/** What a panel above the table needs: the rows on show, and a way to filter them. */
+export interface TableView<T> {
+  shown: T[]
+  /** Rows matching every filter except this one, so a panel can keep listing its other choices. */
+  without: (key: string) => T[]
+  selected: Record<string, string>
+  select: (key: string, value: string) => void
+}
+
 export function downloadFile(name: string, content: string, mime: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const a = document.createElement('a')
@@ -34,11 +43,12 @@ const csvCell = (v: string | number) => {
   return `"${s.replace(/"/g, '""')}"`
 }
 
-export function DataTable<T extends { id: string }>({ rows, columns, filters = [], date, link: target, actions, name, searchText, empty = 'No records found.', pageSize = 15, heading }: {
+export function DataTable<T extends { id: string }>({ rows, columns, filters = [], date, link: target, actions, name, searchText, empty = 'No records found.', pageSize = 15, heading, summary }: {
   rows: T[]; columns: Column<T>[]; filters?: Filter<T>[]; date?: (r: T) => string; link?: (r: T) => string; actions?: (r: T) => ReactNode
   name: string; searchText?: (r: T) => string; empty?: string; pageSize?: number
   /** Title shown above the filters, with Export beside it. */
   heading?: ReactNode
+  summary?: (view: TableView<T>) => ReactNode
 }) {
   const [params] = useSearchParams()
   const { can } = useApp()
@@ -52,12 +62,13 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
 
   const link = target && rows.length && can(target(rows[0]).split(/[/?]/)[1] || 'dashboard') ? target : undefined
   const values = (f: Filter<T>, r: T) => ([] as string[]).concat(f.get(r))
-  let shown = rows.filter((r) => {
+  const matching = (skip?: string) => rows.filter((r) => {
     if (q && !`${columns.map((c) => c.get(r)).join(' ')} ${searchText?.(r) || ''}`.toLowerCase().includes(q.toLowerCase())) return false
-    if (filters.some((f) => sel[f.key] && !values(f, r).includes(sel[f.key]))) return false
+    if (filters.some((f) => f.key !== skip && sel[f.key] && !values(f, r).includes(sel[f.key]))) return false
     const d = date?.(r)
     return !d || ((!from || d >= from) && (!to || d <= to))
   })
+  let shown = matching()
   if (sort) {
     const get = columns[sort.i].get
     shown = [...shown].sort((a, b) => {
@@ -85,7 +96,11 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
   const exportButton = <Button small icon={<Download size={14} />} onClick={exportCsv} disabled={!shown.length}>Export CSV</Button>
   const right = (c: Column<T>) => c.type === 'money' || c.type === 'number' ? 'num' : ''
 
+  const select = (key: string, value: string) => { setSel((now) => ({ ...now, [key]: value })); setPage(0) }
+
   return (
+    <>
+    {summary?.({ shown, without: matching, selected: sel, select })}
     <div className="table-card" data-name={name}>
       {heading && <div className="table-head">{heading}{exportButton}</div>}
       <div className="toolbar">
@@ -144,5 +159,6 @@ export function DataTable<T extends { id: string }>({ rows, columns, filters = [
         </div>}
       </div>
     </div>
+    </>
   )
 }

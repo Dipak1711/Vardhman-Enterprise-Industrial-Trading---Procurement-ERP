@@ -1,11 +1,11 @@
 /** Every report is a filterable table with date range and CSV export. */
 import { Link, useParams } from 'react-router-dom'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DB } from '../data/types'
 import * as A from '../domain/actions'
-import { docTotals, inr, inrShort, lineAmounts, monthly, orderProfit, orderStatus, poStatus, poTotals, quoteCalc, sum } from '../domain/calc'
+import { docTotals, lineAmounts, monthly, orderProfit, orderStatus, poStatus, poTotals, quoteCalc, sum } from '../domain/calc'
 import { useApp } from '../app/store'
-import { Card, PageHeader } from '../ui/ui'
+import { PageHeader } from '../ui/ui'
+import { Summary } from './report-summary'
 import { DataTable, type Column, type Filter } from '../ui/table'
 import { cname, ename, LEAD_STATUSES, pname, sname } from './common'
 import { supplierStats } from './masters'
@@ -23,7 +23,7 @@ export const REPORTS: Report[] = [
   { key: 'lead-conversion', title: 'Lead Conversion', about: 'Leads by source, salesperson and outcome', build: (db) => ({
     rows: db.leads.map((l) => ({ id: l.id, code: l.code, date: l.createdAt, company: l.company, source: l.source, person: ename(db, l.salesId), status: l.status, converted: l.customerId || l.status === 'Converted' ? 'Yes' : 'No' })),
     columns: [col('Lead', 'code'), col('Created', 'date', 'date'), col('Company', 'company'), col('Source', 'source'), col('Salesperson', 'person'), col('Status', 'status', 'status'), col('Converted', 'converted')],
-    filters: [{ key: 'status', label: 'Status', get: (r) => r.status, options: LEAD_STATUSES }, fil('source', 'Source', 'source'), fil('converted', 'Converted', 'converted')], date: true }) },
+    filters: [{ key: 'status', label: 'Status', get: (r) => r.status, options: LEAD_STATUSES }, fil('source', 'Source', 'source'), fil('converted', 'Converted', 'converted'), fil('person', 'Salesperson', 'person')], date: true }) },
   { key: 'quotations', title: 'Quotation Report', about: 'Quoted value and outcome', build: (db) => ({
     rows: db.quotations.map((q) => ({ id: q.id, code: q.code, date: q.date, customer: cname(db, q.customerId), value: docTotals(q).grand, margin: docTotals(q).profit, status: q.status })),
     columns: [col('Quotation', 'code'), col('Date', 'date', 'date'), col('Customer', 'customer'), col('Value', 'value', 'money', true), col('Est. margin', 'margin', 'money', true), col('Status', 'status', 'status')],
@@ -95,17 +95,11 @@ export function Reports() {
       <PageHeader title="Reports" />
       <div className="report">
         <nav className="report-nav" aria-label="Reports">
-          <div className="report-groups">{GROUPS.map(([group, keys]) => <Link key={group} to={`/reports/${keys[0]}`} className={keys.includes(report.key) ? 'on' : ''}>{group}</Link>)}</div>
+          <div className="report-groups">{GROUPS.map(([group, keys]) => <Link key={group} to={`/reports/${keys[0]}`} className={keys.includes(report.key) ? 'on' : ''}>{group}<span>{keys.length}</span></Link>)}</div>
           <div className="report-names">{GROUPS.find(([, keys]) => keys.includes(report.key))![1].map((k) => REPORTS.find((r) => r.key === k)!).map((r) => <Link key={r.key} to={`/reports/${r.key}`} className={r === report ? 'on' : ''}>{r.title}</Link>)}</div>
         </nav>
         <div>
-          {report.key === 'monthly' && <Card title="Last 12 months (excluding GST)">
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={monthly(db, 12)}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e9f0" /><XAxis dataKey="month" fontSize={12} /><YAxis fontSize={12} width={70} tickFormatter={inrShort} /><Tooltip formatter={(v) => inr(Number(v))} /><Legend />
-                <Bar dataKey="sales" name="Sales" fill="#1f4e9c" radius={[4, 4, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="#8fb0e0" radius={[4, 4, 0, 0]} /></BarChart>
-            </ResponsiveContainer>
-          </Card>}
-          <DataTable key={report.key} heading={<div><h2>{report.title}</h2><p>{report.about}</p></div>} name={`report-${report.key}`} rows={rows} columns={columns} filters={filters} date={date ? (r) => r.date : undefined} pageSize={25} />
+          <DataTable key={report.key} heading={<div><h2>{report.title}</h2><p>{report.about}</p></div>} name={`report-${report.key}`} rows={rows} columns={columns} filters={filters} date={date ? (r) => r.date : undefined} pageSize={25} summary={(view) => <Summary report={report.key} view={view} all={rows} />} />
         </div>
       </div>
     </>

@@ -17,8 +17,9 @@ export const fmtDate = (iso?: string) => iso ? new Date(iso.slice(0, 10) + 'T12:
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
 export const inr = (n: number) => money.format(n || 0)
-export const inrShort = (n: number) => {
+export const inrShort = (n: number): string => {
   const a = Math.abs(n)
+  if (n < 0) return `-${inrShort(a)}`
   if (a >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`
   if (a >= 1e5) return `₹${(n / 1e5).toFixed(2)} L`
   if (a >= 1e3) return `₹${(n / 1e3).toFixed(1)} K`
