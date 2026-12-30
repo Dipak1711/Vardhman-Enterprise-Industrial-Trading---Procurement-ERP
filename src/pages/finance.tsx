@@ -80,9 +80,9 @@ export function Receipts() {
   return (
     <>
       <PageHeader title="Payment Receipts" actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Record payment</Button>} />
-      <DataTable name="payment-receipts" rows={db.receipts} date={(r) => r.date} link={(r) => `/invoices/${r.invoiceId}`}
+      <DataTable name="payment-receipts" rows={db.receipts} date={(r) => r.date} link={(r) => r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.salesOrderId}`}
         columns={[
-          { label: 'Receipt', get: (r) => r.code }, { label: 'Date', get: (r) => r.date, type: 'date' }, { label: 'Customer', get: (r) => cname(db, r.customerId) }, { label: 'Invoice', get: (r) => A.byId(db.invoices, r.invoiceId)?.code || '' },
+          { label: 'Receipt', get: (r) => r.code }, { label: 'Date', get: (r) => r.date, type: 'date' }, { label: 'Customer', get: (r) => cname(db, r.customerId) }, { label: 'Invoice', get: (r) => A.byId(db.invoices, r.invoiceId)?.code || A.byId(db.orders, r.salesOrderId)?.code || '' },
           { label: 'Mode', get: (r) => r.mode }, { label: 'Reference', get: (r) => r.reference }, { label: 'Amount', get: (r) => r.amount, type: 'money', total: true },
         ]}
         filters={[{ key: 'mode', label: 'Mode', get: (r) => r.mode }, { key: 'customer', label: 'Customer', get: (r) => cname(db, r.customerId) }]}

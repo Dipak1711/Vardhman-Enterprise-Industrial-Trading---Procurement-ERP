@@ -423,3 +423,6 @@ input.qty { max-width: 110px; }
 .track .now i { background: #1f4e9c; border-color: #1f4e9c; color: #fff; box-shadow: 0 0 0 4px #dbe7fb; }
 .track .now b, .track .now small { color: #1f4e9c; }
 .track .now small { font-weight: 700; }
+
+/* close the last row of printed tables */
+.doc-items tbody tr:last-child td { border-bottom: 1px solid #c9cfda; }

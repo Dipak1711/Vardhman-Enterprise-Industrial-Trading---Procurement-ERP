@@ -76,9 +76,34 @@ export function costingCalc(c: Pick<Costing, 'qty' | 'basic' | 'discount' | 'fre
 }
 
 /* ---------- money owed ---------- */
+/** Payments that count towards an invoice: its own, then its share of money received earlier against the order (oldest invoice first). */
+export function invoicePayments(db: DB, inv: Invoice) {
+  const own = (i: Invoice) => db.receipts.filter((r) => r.invoiceId === i.id).map((receipt) => ({ receipt, amount: receipt.amount }))
+  if (inv.cancelled) return own(inv)
+  const early = db.receipts.filter((r) => !r.invoiceId && r.salesOrderId === inv.salesOrderId).reverse().map((receipt) => ({ receipt, left: receipt.amount }))
+  for (const i of db.invoices.filter((x) => x.salesOrderId === inv.salesOrderId && !x.cancelled).reverse()) {
+    const applied = own(i)
+    let due = round(docTotals(i).grand - sum(applied, (a) => a.amount))
+    for (const e of early) {
+      const amount = round(Math.min(e.left, due))
+      if (amount <= 0) continue
+      applied.push({ receipt: e.receipt, amount })
+      e.left = round(e.left - amount); due = round(due - amount)
+    }
+    if (i.id === inv.id) return applied
+  }
+  return own(inv)
+}
+
+/** Everything received for a sales order, before and after invoicing. */
+export function orderReceipts(db: DB, orderId: string) {
+  const invoiceIds = new Set(db.invoices.filter((i) => i.salesOrderId === orderId).map((i) => i.id))
+  return db.receipts.filter((r) => r.invoiceId ? invoiceIds.has(r.invoiceId) : r.salesOrderId === orderId)
+}
+
 export function invoiceInfo(db: DB, inv: Invoice) {
   const total = docTotals(inv).grand
-  const received = sum(db.receipts.filter((r) => r.invoiceId === inv.id), (r) => r.amount)
+  const received = sum(invoicePayments(db, inv), (p) => p.amount)
   const outstanding = inv.cancelled ? 0 : Math.max(0, round(total - received))
   const overdueDays = outstanding > 0 ? Math.max(0, daysBetween(inv.dueDate, today())) : 0
   const status = inv.cancelled ? 'Cancelled' : outstanding <= 0 ? 'Paid' : overdueDays > 0 ? 'Overdue' : received > 0 ? 'Partially Paid' : 'Unpaid'

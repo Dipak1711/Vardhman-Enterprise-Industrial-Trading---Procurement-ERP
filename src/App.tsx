@@ -10,7 +10,7 @@ import { Categories, CustomerDetail, Customers, Employees, LeadDetail, Leads, No
 import { FollowUps, InvoiceDetail, Invoices, OrderEditor, Orders, QuotationDetail, QuotationEditor, Quotations } from './pages/sales'
 import { OrderDetail } from './pages/order'
 import { SupplierQuotes } from './pages/supplier-quotes'
-import { BillDetail, Bills, GrnDetail, Grns, PODetail, POEditor, PurchaseOrders, Requisitions, SupplierPayments } from './pages/procurement'
+import { BillDetail, Bills, GrnDetail, Grns, PODetail, POEditor, PurchaseOrders, SupplierPayments } from './pages/procurement'
 import { ChallanDetail, Challans, DispatchBoard, Inventory, JobWorkPage, Movements, Tracking } from './pages/operations'
 import { DueDates, Expenses, Payables, Receipts, Receivables } from './pages/finance'
 import { Reports } from './pages/reports'
@@ -26,7 +26,6 @@ const ROUTES: [string, ReactNode][] = [
   ['/followups', <FollowUps kind="Sales" />],
   ['/suppliers', <Suppliers />], ['/suppliers/:id', <SupplierDetail />],
   ['/supplier-quotes', <SupplierQuotes />],
-  ['/requisitions', <Requisitions />],
   ['/purchase-orders', <PurchaseOrders />], ['/purchase-orders/new', <POEditor />], ['/purchase-orders/:id', <PODetail />], ['/purchase-orders/:id/edit', <POEditor />],
   ['/grn', <Grns />], ['/grn/:id', <GrnDetail />],
   ['/bills', <Bills />], ['/bills/:id', <BillDetail />],
@@ -64,7 +63,7 @@ function Pages() {
   const location = useLocation()
   if (!user) return <Login />
   // Old bookmarks to the removed inquiry and comparison screens.
-  if (/^\/(inquiries|compare)(\/|$)/.test(location.pathname)) return <Navigate to="/" replace />
+  if (/^\/(inquiries|compare|requisitions)(\/|$)/.test(location.pathname)) return <Navigate to="/" replace />
   const key = location.pathname.split('/')[1] || 'dashboard'
   const denied = !can(key) || (user.role !== 'Owner' && user.role !== 'Sales' && /^\/orders\/(new|[^/]+\/edit)/.test(location.pathname))
   return (

@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight, BarChart3, Bell, BellRing, BookOpen, Boxes, Briefcase, Building2, CalendarClock, ChevronRight, ClipboardList, Cog, CreditCard, Database,
   DatabaseBackup, FileCog, FileOutput, FileSpreadsheet, FileText, Hammer, HandCoins, History, Landmark, LayoutGrid, LogOut, Menu, Package,
-  PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Search, Send, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
+  PackageCheck, PhoneCall, Receipt, ReceiptText, Route, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart,
   SlidersHorizontal, Tags, Truck, UserCog, UserPlus, Users, Wallet, Warehouse, Workflow,
 } from 'lucide-react'
 import type { DB } from '../data/types'
@@ -21,7 +21,7 @@ const ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
 
 const ITEM_ICONS: Record<string, ReactNode> = Object.fromEntries(Object.entries({
   leads: UserPlus, customers: Users, quotations: FileText, orders: ClipboardList, invoices: ReceiptText, followups: BellRing,
-  suppliers: Building2, 'supplier-quotes': FileSpreadsheet, requisitions: Send, 'purchase-orders': ShoppingCart, grn: PackageCheck, bills: Receipt, 'supplier-payments': CreditCard,
+  suppliers: Building2, 'supplier-quotes': FileSpreadsheet, 'purchase-orders': ShoppingCart, grn: PackageCheck, bills: Receipt, 'supplier-payments': CreditCard,
   products: Package, categories: Tags, specifications: SlidersHorizontal, history: History, inventory: Warehouse, movements: ArrowLeftRight,
   jobwork: Cog, machining: Hammer, tracking: Route, dispatch: Truck, challans: FileOutput,
   receivables: HandCoins, payables: Landmark, receipts: Wallet, 'payment-followups': PhoneCall, 'due-dates': CalendarClock, expenses: CreditCard,

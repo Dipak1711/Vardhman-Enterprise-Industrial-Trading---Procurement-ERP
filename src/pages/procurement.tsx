@@ -1,58 +1,18 @@
-/** Requisitions, purchase orders, goods receipts, purchase bills and supplier payments. */
+/** Purchase orders, goods receipts, purchase bills and supplier payments. */
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Ban, IndianRupee, PackageCheck, Pencil, Plus, Send, ShoppingCart, Trash2 } from 'lucide-react'
-import type { Line, PurchaseOrder, Requisition } from '../data/types'
+import { Ban, IndianRupee, PackageCheck, Pencil, Plus } from 'lucide-react'
+import type { Line, PurchaseOrder } from '../data/types'
 import * as A from '../domain/actions'
-import { acceptedFor, addDays, billInfo, fmtDate, inr, lineAmounts, orderProgress, PAYMENT_TERMS, poStatus, poTotals, prStatus, round, TERM_DAYS, today } from '../domain/calc'
+import { acceptedFor, addDays, billInfo, fmtDate, inr, lineAmounts, orderProgress, PAYMENT_TERMS, poStatus, poTotals, round, TERM_DAYS, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Button, Card, Empty, Info, Modal, PageHeader, RLink, SearchSelect } from '../ui/ui'
 import { DataTable } from '../ui/table'
 import { FormFields, FormModal, useForm, type Field } from '../ui/form'
 import { DocButton } from '../ui/documents'
 import { LineEditor, Totals } from '../ui/lines'
-import { LOCATIONS, orderOptions, PayModal, pname, PRIORITIES, sname, supplierOptions, useRemove } from './common'
+import { LOCATIONS, orderOptions, PayModal, pname, sname, supplierOptions } from './common'
 import { NotFound } from './masters'
-
-/* ---------- requisitions ---------- */
-export function Requisitions() {
-  const { db, run, toast } = useApp()
-  const remove = useRemove()
-  const nav = useNavigate()
-  const [edit, setEdit] = useState<Requisition | null>(null)
-  const [raise, setRaise] = useState(false)
-  const order = (r: Requisition) => A.byId(db.orders, r.salesOrderId)?.code || ''
-  const open = db.requisitions.filter((r) => prStatus(db, r) === 'Open')
-  const makePOs = (ids: string[]) => { const x = run((d) => A.generatePOs(d, ids), 'Draft purchase orders created'); if (x) nav('/purchase-orders?status=Draft') }
-  const needing = db.orders.filter((o) => o.approved && !o.cancelled && orderProgress(db, o).some((p) => p.onPO < p.ordered && !db.requisitions.some((r) => r.soItemId === p.item.id && !r.cancelled)))
-  return (
-    <>
-      <PageHeader title="Purchase Requisitions" actions={<>
-        <Button icon={<Plus size={15} />} onClick={() => setRaise(true)}>Raise from sales order</Button>
-        <Button variant="primary" icon={<ShoppingCart size={15} />} onClick={() => open.length ? makePOs(open.map((r) => r.id)) : toast('There are no open requisitions.', true)}>Create POs for all open ({open.length})</Button>
-      </>} />
-      <DataTable name="purchase-requisitions" rows={db.requisitions} date={(r) => r.date}
-        columns={[
-          { label: 'PR', get: (r) => r.code }, { label: 'Sales order', get: order, render: (r) => <RLink to={`/orders/${r.salesOrderId}`}>{order(r)}</RLink> }, { label: 'Product', get: (r) => pname(db, r.productId) },
-          { label: 'Quantity', get: (r) => r.qty, type: 'number' }, { label: 'Preferred supplier', get: (r) => sname(db, r.supplierId) }, { label: 'Required by', get: (r) => r.requiredDate, type: 'date' },
-          { label: 'Priority', get: (r) => r.priority, type: 'status' }, { label: 'Status', get: (r) => prStatus(db, r), type: 'status' },
-        ]}
-        filters={[{ key: 'status', label: 'Status', get: (r) => prStatus(db, r) }, { key: 'supplier', label: 'Supplier', get: (r) => sname(db, r.supplierId) }]}
-        actions={(r) => prStatus(db, r) === 'Open' ? <>
-          <Button small onClick={() => makePOs([r.id])}>Create PO</Button>
-          <button className="icon-btn" title="Edit" aria-label="Edit" onClick={() => setEdit(r)}><Pencil size={15} /></button>
-          <button className="icon-btn" title="Delete" aria-label="Delete" onClick={() => remove('requisitions', r.id, 'requisition')}><Trash2 size={15} /></button>
-        </> : null} />
-      {edit && <FormModal title={`Edit ${edit.code}`} onClose={() => setEdit(null)} initial={{ ...edit }}
-        fields={[{ key: 'qty', label: 'Required quantity', type: 'number', required: true }, { key: 'supplierId', label: 'Preferred supplier', type: 'search', required: true, options: supplierOptions(db) }, { key: 'requiredDate', label: 'Required date', type: 'date', required: true }, { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, required: true }]}
-        onSubmit={(v) => !!run((d) => { if (!(v.qty > 0)) throw new Error('Quantity must be greater than zero.'); A.upsert(d.requisitions, v as Requisition) }, 'Requisition saved')} />}
-      {raise && <FormModal title="Raise requisitions" submitLabel="Raise" onClose={() => setRaise(false)} initial={{ orderId: '' }}
-        intro={!needing.length && <div className="note">Every approved order already has requisitions or purchase orders.</div>}
-        fields={[{ key: 'orderId', label: 'Sales order', type: 'search', required: true, span: true, options: orderOptions(db).filter((o) => needing.some((x) => x.id === o.value)) }]}
-        onSubmit={(v) => !!run((d) => A.generateRequisitions(d, v.orderId), 'Requisitions raised')} />}
-    </>
-  )
-}
 
 /* ---------- purchase orders ---------- */
 export function PurchaseOrders() {
@@ -101,7 +61,7 @@ export function POEditor() {
   const freight = Number(form.values.freight) || 0
   const save = () => {
     if (!form.check()) return toast('Please correct the highlighted fields.', true)
-    const rec = { code: '', status: 'Draft', ...form.values, freight, items: lines.map((l) => ({ ...l, costRate: l.rate })), id: existing?.id || A.uid(), salesOrderId: form.values.salesOrderId || undefined } as unknown as PurchaseOrder
+    const rec = { code: '', status: 'Issued', ...form.values, freight, items: lines.map((l) => ({ ...l, costRate: l.rate })), id: existing?.id || A.uid(), salesOrderId: form.values.salesOrderId || undefined } as unknown as PurchaseOrder
     const r = run((d) => A.savePO(d, rec), 'Purchase order saved')
     if (r) nav(`/purchase-orders/${r.value}`, { replace: true })
   }
@@ -119,8 +79,6 @@ export function POEditor() {
 export function PODetail() {
   const { db, run, confirm, can } = useApp()
   const { id } = useParams()
-  const nav = useNavigate()
-  const remove = useRemove()
   const [receive, setReceive] = useState(false)
   const po = A.byId(db.purchaseOrders, id)
   if (!po) return <NotFound />
@@ -131,13 +89,11 @@ export function PODetail() {
     <>
       <PageHeader title={po.code} status={status} subtitle={<><RLink to={`/suppliers/${po.supplierId}`}>{sname(db, po.supplierId)}</RLink> · {fmtDate(po.date)}</>} actions={<>
         <DocButton kind="po" id={po.id} />
-        {po.status === 'Draft' && <Button variant="primary" icon={<Send size={14} />} onClick={() => run((d) => A.setPOStatus(d, po.id, 'Issued'), 'Purchase order marked as issued')}>Mark as issued</Button>}
         {po.status === 'Issued' && status !== 'Received' && can('grn') && <Button variant="primary" icon={<PackageCheck size={14} />} onClick={() => setReceive(true)}>Receive material</Button>}
         {!grns.length && po.status !== 'Cancelled' && <><Link className="btn" to={`/purchase-orders/${po.id}/edit`}><Pencil size={14} />Edit</Link>
           <Button variant="ghost" icon={<Ban size={14} />} onClick={() => confirm({ title: `Cancel ${po.code}?`, message: 'The order stays on record as cancelled.', label: 'Cancel PO', danger: true, onYes: () => run((d) => A.setPOStatus(d, po.id, 'Cancelled'), 'Purchase order cancelled') })}>Cancel PO</Button></>}
-        {po.status === 'Draft' && <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => remove('purchaseOrders', po.id, 'purchase order', () => nav('/purchase-orders'))}>Delete</Button>}
       </>} />
-      <Card><Info items={[['Sales order', po.salesOrderId && <RLink to={`/orders/${po.salesOrderId}`}>{A.byId(db.orders, po.salesOrderId)?.code}</RLink>], ['Requisitions', po.items.map((l) => A.byId(db.requisitions, l.prId)?.code).filter(Boolean).join(', ')], ['Expected delivery', fmtDate(po.expectedDate)], ['Payment terms', po.paymentTerms], ['Delivery address', po.deliveryAddress], ['Notes', po.notes]]} /></Card>
+      <Card><Info items={[['Sales order', po.salesOrderId && <RLink to={`/orders/${po.salesOrderId}`}>{A.byId(db.orders, po.salesOrderId)?.code}</RLink>], ['Expected delivery', fmtDate(po.expectedDate)], ['Payment terms', po.paymentTerms], ['Delivery address', po.deliveryAddress], ['Notes', po.notes]]} /></Card>
       <Card title="Items — ordered vs received" flush><div className="table-scroll"><table>
         <thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">Received</th><th className="num">Pending</th><th className="num">Rate</th><th className="num">GST %</th><th className="num">Amount</th></tr></thead>
         <tbody>{po.items.map((l) => { const got = acceptedFor(db, l.id); return <tr key={l.id}><td><RLink to={`/products/${l.productId}`}>{pname(db, l.productId)}</RLink></td><td className="num">{l.qty} {l.unit}</td><td className="num">{got}</td><td className="num">{Math.max(0, round(l.qty - got))}</td><td className="num">{inr(l.rate)}</td><td className="num">{l.gstRate}</td><td className="num">{inr(lineAmounts(l).taxable)}</td></tr> })}</tbody>
@@ -155,7 +111,8 @@ export function PODetail() {
 }
 
 /* ---------- goods receipt ---------- */
-export function GrnModal({ poId: start, stay, onClose }: { poId?: string; stay?: boolean; onClose: () => void }) {
+/** Receive against one purchase order, or (with orderId) every pending product of a sales order in one go. */
+export function GrnModal({ poId: start, orderId, stay, onClose }: { poId?: string; orderId?: string; stay?: boolean; onClose: () => void }) {
   const { db, run } = useApp()
   const nav = useNavigate()
   const [poId, setPoId] = useState(start || '')
@@ -167,21 +124,31 @@ export function GrnModal({ poId: start, stay, onClose }: { poId?: string; stay?:
   const open = db.purchaseOrders.filter((p) => ['Issued', 'Partially Received'].includes(poStatus(db, p)))
   const pending = (l: Line) => Math.max(0, round(l.qty - acceptedFor(db, l.id)))
   const val = (l: Line) => qty[l.id] || { received: String(pending(l)), rejected: '0' }
+  const targets = orderId ? open.filter((p) => p.salesOrderId === orderId) : po ? [po] : []
+  // Kept from when the dialog opened, so rows do not disappear while it is saving.
+  const [rows] = useState(() => targets.flatMap((p) => p.items.filter((l) => pending(l) > 0).map((l) => ({ p, l }))))
+  const lines = orderId ? rows : (po?.items || []).map((l) => ({ p: po!, l }))
+  const entry = (l: Line) => ({ poItemId: l.id, received: Number(val(l).received) || 0, rejected: Number(val(l).rejected) || 0 })
   const save = () => {
-    const r = run((d) => A.createGRN(d, { poId, date, location, remarks, items: (po?.items || []).map((l) => ({ poItemId: l.id, received: Number(val(l).received) || 0, rejected: Number(val(l).rejected) || 0 })) }), 'Goods receipt recorded; stock updated')
-    if (r) { onClose(); if (!stay) nav(`/grn/${r.value}`) }
+    // one goods receipt note per purchase order, all saved together or not at all
+    const r = run((d) => {
+      const pos = [...new Set(lines.map((x) => x.p))].filter((p) => p.items.some((l) => lines.some((x) => x.l.id === l.id) && entry(l).received > 0))
+      if (!pos.length) throw new Error('Enter the received quantity for at least one product.')
+      return pos.map((p) => A.createGRN(d, { poId: p.id, date, location, remarks, items: lines.filter((x) => x.p.id === p.id).map((x) => entry(x.l)) }))
+    }, 'Material received; stock updated')
+    if (r) { onClose(); if (!stay) nav(`/grn/${r.value[0]}`) }
   }
   return (
     <Modal title="Receive material" size="wide" onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Record receipt</Button></>}>
       <div className="form-grid">
-        <div className="field span"><label>Purchase order <b>*</b></label><SearchSelect value={poId} onChange={(v) => { setPoId(v); setQty({}) }} options={open.map((p) => ({ value: p.id, label: `${p.code} — ${sname(db, p.supplierId)}`, sub: p.items.map((l) => pname(db, l.productId)).join(', ') }))} /></div>
+        {!orderId && <div className="field span"><label>Purchase order <b>*</b></label><SearchSelect value={poId} onChange={(v) => { setPoId(v); setQty({}) }} options={open.map((p) => ({ value: p.id, label: `${p.code} — ${sname(db, p.supplierId)}`, sub: p.items.map((l) => pname(db, l.productId)).join(', ') }))} /></div>}
         <div className="field"><label>Receipt date <b>*</b></label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label>Store location <b>*</b></label><select value={location} onChange={(e) => setLocation(e.target.value)}>{LOCATIONS.map((l) => <option key={l}>{l}</option>)}</select></div>
         <div className="field span"><label>Remarks</label><input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
       </div>
-      {po && <div className="table-scroll"><table>
-        <thead><tr><th>Product</th><th className="num">Ordered</th><th className="num">Pending</th><th>Received</th><th>Rejected</th><th className="num">Accepted</th></tr></thead>
-        <tbody>{po.items.map((l) => { const v = val(l); return <tr key={l.id}><td>{pname(db, l.productId)}</td><td className="num">{l.qty}</td><td className="num">{pending(l)}</td>
+      {lines.length > 0 && <div className="table-scroll"><table>
+        <thead><tr>{orderId && <th>#</th>}<th>Product</th>{orderId && <th>Supplier</th>}<th className="num">Ordered</th><th className="num">Pending</th><th>Received</th><th>Rejected</th><th className="num">Accepted</th></tr></thead>
+        <tbody>{lines.map(({ p, l }, n) => { const v = val(l); return <tr key={l.id}>{orderId && <td>{n + 1}</td>}<td>{pname(db, l.productId)}</td>{orderId && <td>{sname(db, p.supplierId)}<small>{p.code}</small></td>}<td className="num">{l.qty}</td><td className="num">{pending(l)}</td>
           {(['received', 'rejected'] as const).map((k) => <td key={k}><input className="num qty" type="number" min={0} step="any" aria-label={k} value={v[k]} onChange={(e) => setQty({ ...qty, [l.id]: { ...v, [k]: e.target.value } })} /></td>)}
           <td className="num">{round((Number(v.received) || 0) - (Number(v.rejected) || 0))}</td></tr> })}</tbody>
       </table></div>}

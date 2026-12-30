@@ -41,6 +41,8 @@ function upgrade(db: DB): DB {
     if (e.email.endsWith('@vardhman.local')) e.email = `${e.name.split(' ')[0].toLowerCase()}@vardhman.example.com`
   }
   for (const f of db.followUps) if (f.assignedId === 'emp-accounts4') f.assignedId = 'emp-accounts'
+  // There is no separate issue step: a purchase order is live as soon as it is created.
+  for (const po of db.purchaseOrders) if (po.status === 'Draft') po.status = 'Issued'
   return db
 }
 
@@ -66,7 +68,7 @@ export class Repository {
         this.notice = `Saved data could not be read (${(e as Error).message}) Demo data was loaded; the damaged copy was kept in browser storage.`
       }
     }
-    const db = this.seed()
+    const db = upgrade(this.seed())
     try { this.persist(db) } catch (e) { this.notice = (e as Error).message }
     return db
   }
@@ -98,7 +100,7 @@ export class Repository {
     this.commit(db)
   }
 
-  reset() { this.replace(this.seed()) }
+  reset() { this.replace(upgrade(this.seed())) }
 
   /** Re-read after another browser tab saved. */
   reload() {

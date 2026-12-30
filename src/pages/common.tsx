@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Collection, DB, FollowUp } from '../data/types'
 import * as A from '../domain/actions'
-import { billInfo, inr, invoiceInfo, today } from '../domain/calc'
+import { docTotals, orderReceipts, sum, round, billInfo, inr, invoiceInfo, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Button, PageHeader, type Option } from '../ui/ui'
 import { DataTable, type Column, type Filter } from '../ui/table'
@@ -32,7 +32,7 @@ export const salesOptions = (db: DB): Option[] => db.employees.filter((e) => e.a
 export const orderOptions = (db: DB): Option[] => db.orders.filter((o) => !o.cancelled && o.approved).map((o) => ({ value: o.id, label: o.code, sub: cname(db, o.customerId) }))
 
 /* ---------- money dialogs ---------- */
-export function ReceiptModal({ invoiceId, onClose }: { invoiceId?: string; onClose: () => void }) {
+export function ReceiptModal({ invoiceId, orderId, onClose }: { invoiceId?: string; orderId?: string; onClose: () => void }) {
   const { db, run } = useApp()
   const open = db.invoices.filter((i) => invoiceInfo(db, i).outstanding > 0)
   const fields: Field[] = [
@@ -44,9 +44,11 @@ export function ReceiptModal({ invoiceId, onClose }: { invoiceId?: string; onClo
     { key: 'notes', label: 'Notes', type: 'textarea' },
   ]
   const inv = A.byId(db.invoices, invoiceId)
-  return <FormModal title="Record customer payment" fields={fields} onClose={onClose} submitLabel="Record payment"
-    initial={{ invoiceId: invoiceId || '', date: today(), mode: 'NEFT', amount: inv ? invoiceInfo(db, inv).outstanding : '', reference: '', notes: '' }}
-    intro={(v) => { const i = A.byId(db.invoices, v.invoiceId); if (!i) return null; const x = invoiceInfo(db, i); return <div className="note">Invoice {inr(x.total)} · Received {inr(x.received)} · <b>Outstanding {inr(x.outstanding)}</b></div> }}
+  const so = A.byId(db.orders, orderId)
+  const value = so ? docTotals(so).grand : 0, got = so ? sum(orderReceipts(db, so.id), (r) => r.amount) : 0
+  return <FormModal title="Record customer payment" fields={so ? fields.filter((f) => f.key !== 'invoiceId') : fields} onClose={onClose} submitLabel="Record payment"
+    initial={{ invoiceId: invoiceId || '', salesOrderId: orderId || '', date: today(), mode: 'NEFT', amount: so ? round(value - got) : inv ? invoiceInfo(db, inv).outstanding : '', reference: '', notes: '' }}
+    intro={(v) => { if (so) return <div className="note">{so.code} · Order {inr(value)} · Received {inr(got)} · <b>Balance {inr(round(value - got))}</b></div>; const i = A.byId(db.invoices, v.invoiceId); if (!i) return null; const x = invoiceInfo(db, i); return <div className="note">Invoice {inr(x.total)} · Received {inr(x.received)} · <b>Outstanding {inr(x.outstanding)}</b></div> }}
     onSubmit={(v) => !!run((d) => A.receivePayment(d, v as any), 'Payment recorded')} />
 }
 

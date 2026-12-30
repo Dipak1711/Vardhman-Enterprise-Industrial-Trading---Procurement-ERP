@@ -92,7 +92,7 @@ export function DemoData() {
   return (
     <>
       <PageHeader title="Demo Data" subtitle={`Sample records for demonstration. Current size ${size()}.`} />
-      <Card title="Records"><div className="counts">{COLLECTIONS.filter((c) => !['inquiries', 'enquiries', 'costings'].includes(c)).map((c) => <div key={c}><b>{db[c].length}</b><span>{c.replace(/[A-Z]/g, (m) => ' ' + m.toLowerCase())}</span></div>)}</div></Card>
+      <Card title="Records"><div className="counts">{COLLECTIONS.filter((c) => !['inquiries', 'enquiries', 'costings', 'requisitions'].includes(c)).map((c) => <div key={c}><b>{db[c].length}</b><span>{c.replace(/[A-Z]/g, (m) => ' ' + m.toLowerCase())}</span></div>)}</div></Card>
       <Card title="Reset demo data">
         <p>Removes everything you have entered and reloads the original sample business, with dates relative to today.</p>
         <Button variant="danger" icon={<RotateCcw size={14} />} onClick={() => confirm({ title: 'Reset all data?', message: 'All changes made in this browser will be lost. Export a backup first if you need them.', label: 'Reset data', danger: true, onYes: () => { try { repo.reset(); toast('Demo data restored') } catch (e) { toast((e as Error).message, true) } } })}>Reset demo data</Button>

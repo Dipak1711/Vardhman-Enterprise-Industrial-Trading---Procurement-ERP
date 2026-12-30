@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, Printer, X } from 'lucide-react'
 import type { DB, Line, Settings } from '../data/types'
-import { billInfo, docTotals, fmtDate, inr, invoiceInfo, lineAmounts } from '../domain/calc'
+import { billInfo, docTotals, fmtDate, inr, invoiceInfo, invoicePayments, orderReceipts, lineAmounts } from '../domain/calc'
 import { byId } from '../domain/actions'
 import { useApp } from '../app/store'
 import { Button } from './ui'
@@ -38,7 +38,7 @@ function totalRows(doc: { items: Line[]; overallDiscountPct?: number; otherCharg
   return rows
 }
 
-export type DocKind = 'quotation' | 'order' | 'po' | 'bill' | 'invoice' | 'grn' | 'challan' | 'receipt'
+export type DocKind = 'quotation' | 'order' | 'po' | 'po-list' | 'bill' | 'invoice' | 'grn' | 'challan' | 'receipt'
 
 export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
   const s = db.settings
@@ -58,8 +58,23 @@ export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
     const info = inv && invoiceInfo(db, inv)
     return { ...base, title: kind === 'order' ? 'Sales Order' : 'Tax Invoice (Demo)', number: d.code,
       meta: [['Date', fmtDate(d.date)], ['Customer PO', so?.customerPO || '—'], ['Payment terms', d.paymentTerms], kind === 'order' ? ['Delivery by', fmtDate(so!.deliveryDate)] : ['Due date', fmtDate(inv!.dueDate)], ...(info ? [['Received', inr(info.received)], ['Balance', inr(info.outstanding)]] as [string, string][] : [['Instructions', so!.instructions || '—']] as [string, string][])],
-      parties: [party('Bill to', c, c?.billingAddress), party('Ship to', c, so?.shippingAddress)], tables: [itemTable(db, d.items)], totals: totalRows(d),
+      parties: [party('Bill to', c, c?.billingAddress), party('Ship to', c, so?.shippingAddress)], tables: [itemTable(db, d.items), ...(inv && invoicePayments(db, inv).length ? [{ heading: 'Payments received', columns: ['Receipt', 'Date', 'Mode / reference', 'Amount'], numeric: [3], rows: invoicePayments(db, inv).map(({ receipt: r, amount }) => [r.code, fmtDate(r.date), `${r.mode} ${r.reference}`.trim(), inr(amount)]) }] : [])], totals: totalRows(d),
       notes: kind === 'invoice' ? `Bank: ${s.bankName} · A/c ${s.accountNo} · IFSC ${s.ifsc}` : undefined, terms: kind === 'invoice' ? s.invoiceTerms : s.quoteTerms }
+  }
+  if (kind === 'po-list') {
+    // every purchase order of one sales order, on one page
+    const so = byId(db.orders, id); if (!so) return null
+    const pos = db.purchaseOrders.filter((p) => p.salesOrderId === id && p.status !== 'Cancelled').reverse()
+    const lines = pos.flatMap((p) => p.items.map((l) => ({ l, p })))
+    const totals = pos.map((p) => docTotals({ items: p.items, otherCharges: p.freight }))
+    const add = (k: 'subtotal' | 'itemDiscount' | 'other' | 'gst' | 'grand') => totals.reduce((t, x) => t + x[k], 0)
+    return { ...base, title: 'Purchase Orders', number: so.code,
+      meta: [['Date', fmtDate(pos[0]?.date || so.date)], ['Deliver to', s.companyName]],
+      parties: [],
+      tables: [{ columns: ['#', 'Product', 'Supplier', 'PO number', 'Qty', 'Unit', 'Rate', 'GST %', 'Amount'], numeric: [4, 6, 7, 8],
+        rows: lines.map(({ l, p }, i) => [String(i + 1), l.description, byId(db.suppliers, p.supplierId)?.company || '—', p.code, String(l.qty), l.unit, inr(l.rate), String(l.gstRate), inr(lineAmounts(l).taxable)]) }],
+      totals: [['Subtotal', inr(add('subtotal'))], ...(add('itemDiscount') ? [['Discount', '- ' + inr(add('itemDiscount'))] as [string, string]] : []),
+        ...(add('other') ? [['Freight / other charges', inr(add('other'))] as [string, string]] : []), ['GST', inr(add('gst'))], ['Grand Total', inr(add('grand'))]] }
   }
   if (kind === 'po') {
     const p = byId(db.purchaseOrders, id); if (!p) return null
@@ -97,9 +112,9 @@ export function buildDoc(db: DB, kind: DocKind, id: string): DocModel | null {
       terms: 'Please check the material on receipt and sign this challan.\n\nReceiver name, signature and date: ____________________' }
   }
   const r = byId(db.receipts, id); if (!r) return null
-  const c = byId(db.customers, r.customerId), inv = byId(db.invoices, r.invoiceId)
-  return { ...base, title: 'Payment Receipt', number: r.code, meta: [['Date', fmtDate(r.date)], ['Mode', r.mode], ['Reference', r.reference || '—'], ['Invoice', inv?.code || '—']],
-    parties: [party('Received from', c, c?.billingAddress)], totals: [['Invoice value', inr(inv ? invoiceInfo(db, inv).total : 0)], ['Balance', inr(inv ? invoiceInfo(db, inv).outstanding : 0)], ['Amount Received', inr(r.amount)]], notes: r.notes }
+  const c = byId(db.customers, r.customerId), inv = byId(db.invoices, r.invoiceId), so = byId(db.orders, r.salesOrderId)
+  return { ...base, title: 'Payment Receipt', number: r.code, meta: [['Date', fmtDate(r.date)], ['Mode', r.mode], ['Reference', r.reference || '—'], inv ? ['Invoice', inv.code] : ['Sales order', so?.code || '—']],
+    parties: [party('Received from', c, c?.billingAddress)], totals: [[inv ? 'Invoice value' : 'Order value', inr(inv ? invoiceInfo(db, inv).total : so ? docTotals(so).grand : 0)], ['Balance', inr(inv ? invoiceInfo(db, inv).outstanding : so ? docTotals(so).grand - orderReceipts(db, so.id).reduce((t, x) => t + x.amount, 0) : 0)], ['Amount Received', inr(r.amount)]], notes: r.notes }
 }
 
 export async function downloadPdf(m: DocModel) {

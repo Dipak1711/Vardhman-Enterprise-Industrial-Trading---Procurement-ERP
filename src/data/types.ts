@@ -128,6 +128,8 @@ export interface Invoice {
 export interface Receipt {
   id: string; code: string; customerId: string; invoiceId: string; date: string; mode: string
   amount: number; reference: string; notes: string
+  /** Set when money is taken before the invoice exists; invoiceId is then empty. */
+  salesOrderId?: string
 }
 
 export interface FollowUp {

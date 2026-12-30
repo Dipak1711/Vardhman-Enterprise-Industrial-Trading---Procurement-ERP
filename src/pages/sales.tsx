@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Ban, Check, IndianRupee, Pencil, Plus, Send, ShoppingCart, Trash2, X } from 'lucide-react'
 import type { DB, FollowUp, Line, Quotation, SalesOrder } from '../data/types'
 import * as A from '../domain/actions'
-import { addDays, docTotals, fmtDate, inr, invoiceInfo, lineAmounts, ORDER_STATUSES, orderProgress, orderStatus, PAYMENT_TERMS, today } from '../domain/calc'
+import { addDays, docTotals, fmtDate, inr, invoiceInfo, invoicePayments, lineAmounts, ORDER_STATUSES, orderProgress, orderStatus, PAYMENT_TERMS, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Badge, Button, Card, Empty, PageHeader, RLink } from '../ui/ui'
 import { DataTable } from '../ui/table'
@@ -246,6 +246,7 @@ export function InvoiceDetail() {
   const inv = A.byId(db.invoices, id)
   if (!inv) return <NotFound />
   const x = invoiceInfo(db, inv)
+  const payments = invoicePayments(db, inv)
   const receipts = db.receipts.filter((r) => r.invoiceId === inv.id)
   const follows = db.followUps.filter((f) => f.invoiceId === inv.id)
   return (
@@ -263,7 +264,7 @@ export function InvoiceDetail() {
       </div>
       <Card title="Items" flush><LineTable items={inv.items} /></Card>
       <div className="split">
-        <Card title="Payments received" flush>{receipts.length ? <table><tbody>{receipts.map((r) => <tr key={r.id}><td>{r.code}<small>{fmtDate(r.date)} · {r.mode} {r.reference}</small></td><td className="num">{inr(r.amount)}</td><td className="num"><DocButton kind="receipt" id={r.id} small label="Receipt" /></td></tr>)}</tbody></table> : <Empty text="No payment received yet." />}</Card>
+        <Card title="Payments received" flush>{payments.length ? <table><tbody>{payments.map(({ receipt: r, amount }) => <tr key={r.id}><td>{r.code}<small>{fmtDate(r.date)} · {r.mode} {r.reference}</small></td><td className="num">{inr(amount)}</td><td className="num"><DocButton kind="receipt" id={r.id} small label="Receipt" /></td></tr>)}</tbody></table> : <Empty text="No payment received yet." />}</Card>
         <Card title="Summary"><Totals doc={inv} /></Card>
       </div>
       {follows.length > 0 && <Card title="Follow-ups" flush><ul className="feed">{follows.map((f) => <li key={f.id}><div>{f.notes} <Badge status={f.status} /></div><small>{fmtDate(f.date)} · {ename(db, f.assignedId)}{f.nextDate && ` · next ${fmtDate(f.nextDate)}`}</small></li>)}</ul></Card>}

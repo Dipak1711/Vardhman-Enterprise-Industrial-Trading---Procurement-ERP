@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, ShoppingBag, Truck, TrendingUp, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { billInfo, docTotals, fmtDate, inr, inrShort, invoiceInfo, monthly, orderProfit, orderProgress, orderStatus, poStatus, prStatus, stockAt, sum, today } from '../domain/calc'
+import { billInfo, docTotals, fmtDate, inr, inrShort, invoiceInfo, monthly, orderProfit, orderProgress, orderStatus, poStatus, stockAt, sum, today } from '../domain/calc'
 import { useApp } from '../app/store'
 import { Badge, Card, Empty, PageHeader, RLink, Tabs } from '../ui/ui'
 import { cname, pname, sname } from './common'
@@ -44,7 +44,6 @@ export function Dashboard() {
   const profit = cost ? sum(db.orders, (o) => orderProfit(db, o).profit) - sum(db.expenses.filter((e) => !e.salesOrderId), (e) => e.amount) : 0
   const chart = monthly(db, 6)
   const thisMonth = chart[chart.length - 1], lastMonth = chart[chart.length - 2]
-  const openPrs = db.requisitions.filter((r) => prStatus(db, r) === 'Open')
   const awaiting = db.purchaseOrders.filter((p) => ['Draft', 'Issued', 'Partially Received'].includes(poStatus(db, p))).sort((a, b) => a.expectedDate.localeCompare(b.expectedDate))
   const toReceive = awaiting.filter((p) => poStatus(db, p) !== 'Draft')
   const jobs = db.jobWorks.filter((j) => j.status !== 'Material Received')
@@ -61,7 +60,6 @@ export function Dashboard() {
   const pending: { key: string; show: boolean; count: number; text: string; to: string }[] = [
     { key: 'approve', show: can('orders'), count: orders.filter((x) => x.status === 'Pending Approval').length, text: 'Sales orders awaiting approval', to: '/orders?status=Pending+Approval' },
     { key: 'submit', show: can('quotations'), count: db.quotations.filter((q) => q.status === 'Draft').length, text: 'Draft quotations to submit', to: '/quotations?status=Draft' },
-    { key: 'prs', show: can('requisitions'), count: openPrs.length, text: 'Requisitions not yet ordered', to: '/requisitions?status=Open' },
     { key: 'late', show: can('purchase-orders'), count: toReceive.filter((p) => p.expectedDate < t).length, text: 'Late supplier deliveries', to: '/purchase-orders?delivery=Supplier+overdue' },
     { key: 'jobs', show: can('jobwork'), count: jobs.length, text: 'Job works in progress', to: '/jobwork' },
     { key: 'follow', show: follow.length > 0, count: follow.filter((f) => f.nextDate <= t).length, text: 'Follow-ups due or missed', to: `/${followKey}` },
@@ -69,7 +67,7 @@ export function Dashboard() {
 
   const transactions = [
     ...(can('invoices') ? invoices.map((i) => ({ id: i.id, date: i.date, type: 'Sales invoice', code: i.code, party: cname(db, i.customerId), amount: invoiceInfo(db, i).total, to: `/invoices/${i.id}` })) : []),
-    ...(can('receipts') ? db.receipts.map((r) => ({ id: r.id, date: r.date, type: 'Payment received', code: r.code, party: cname(db, r.customerId), amount: r.amount, to: `/invoices/${r.invoiceId}` })) : []),
+    ...(can('receipts') ? db.receipts.map((r) => ({ id: r.id, date: r.date, type: 'Payment received', code: r.code, party: cname(db, r.customerId), amount: r.amount, to: r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.salesOrderId}` })) : []),
     ...(can('bills') ? db.bills.map((b) => ({ id: b.id, date: b.date, type: 'Purchase bill', code: b.code, party: sname(db, b.supplierId), amount: billInfo(db, b).total, to: `/bills/${b.id}` })) : []),
     ...(can('supplier-payments') ? db.supplierPayments.map((p) => ({ id: p.id, date: p.date, type: 'Payment made', code: p.code, party: sname(db, p.supplierId), amount: p.amount, to: `/bills/${p.billId}` })) : []),
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)
@@ -144,7 +142,6 @@ export function Dashboard() {
         </Card>}
 
         {(can('purchase-orders') || can('grn')) && <Card title="Pending procurement — suppliers to deliver" flush action={<RLink to="/purchase-orders">All</RLink>}>
-          {openPrs.length > 0 && <div className="note flat"><RLink to="/requisitions?status=Open">{openPrs.length} requisition(s) not yet ordered</RLink></div>}
           <List empty="Nothing pending from suppliers." rows={awaiting.slice(0, 5).map((p) => ({ key: p.id, to: `/purchase-orders/${p.id}`, title: sname(db, p.supplierId), sub: `${p.code} · due ${fmtDate(p.expectedDate)}`, right: <Badge status={p.expectedDate < t ? 'Overdue' : poStatus(db, p)} /> }))} />
         </Card>}
 

@@ -5,7 +5,7 @@ export interface NavItem { key: string; path: string; label: string }
 export const NAV: { group: string; items: NavItem[] }[] = ([
   ['Dashboard', [['dashboard', 'Dashboard']]],
   ['Sales & CRM', [['leads', 'Leads'], ['customers', 'Customers'], ['quotations', 'Quotations'], ['orders', 'Sales Orders'], ['invoices', 'Sales Invoices'], ['followups', 'Follow-ups']]],
-  ['Procurement', [['suppliers', 'Suppliers'], ['supplier-quotes', 'Supplier Quotations'], ['requisitions', 'Requisitions'], ['purchase-orders', 'Purchase Orders'], ['grn', 'Goods Receipt'], ['bills', 'Purchase Bills'], ['supplier-payments', 'Supplier Payments']]],
+  ['Procurement', [['suppliers', 'Suppliers'], ['supplier-quotes', 'Supplier Quotations'], ['purchase-orders', 'Purchase Orders'], ['grn', 'Goods Receipt'], ['bills', 'Purchase Bills'], ['supplier-payments', 'Supplier Payments']]],
   ['Products & Inventory', [['products', 'Product Master'], ['categories', 'Categories'], ['specifications', 'Specifications'], ['history', 'Product History'], ['inventory', 'Inventory'], ['movements', 'Stock Movements']]],
   ['Operations & Delivery', [['jobwork', 'Job Work / Processing'], ['machining', 'Machining / Fabrication'], ['tracking', 'Material Tracking'], ['dispatch', 'Dispatch'], ['challans', 'Delivery Challans']]],
   ['Finance', [['receivables', 'Customer Receivables'], ['payables', 'Supplier Payables'], ['receipts', 'Payment Receipts'], ['payment-followups', 'Payment Follow-ups'], ['due-dates', 'Due Dates'], ['expenses', 'Expenses']]],
@@ -19,7 +19,7 @@ const products = ['products', 'categories', 'specifications', 'history']
 export const ACCESS: Record<Role, string[] | '*'> = {
   Owner: '*',
   Sales: ['dashboard', 'leads', 'customers', 'quotations', 'orders', 'followups', ...products],
-  Purchase: ['dashboard', 'suppliers', 'supplier-quotes', 'requisitions', 'purchase-orders', 'grn', 'bills', ...products],
+  Purchase: ['dashboard', 'suppliers', 'supplier-quotes', 'purchase-orders', 'grn', 'bills', ...products],
   Accounts: ['dashboard', 'invoices', 'bills', 'receivables', 'payables', 'receipts', 'supplier-payments', 'payment-followups', 'due-dates', 'expenses', 'reports'],
   Operations: ['dashboard', 'orders', 'grn', 'inventory', 'movements', 'jobwork', 'machining', 'tracking', 'dispatch', 'challans', ...products],
 }

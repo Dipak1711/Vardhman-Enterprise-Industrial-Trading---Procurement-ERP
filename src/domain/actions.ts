@@ -1,6 +1,6 @@
 /** Business workflow. Every function mutates a transaction draft and throws a readable Error when a rule is broken. */
 import { COLLECTIONS, type Bill, type Collection, type Costing, type DB, type Dispatch, type Grn, type Inquiry, type Invoice, type JobWork, type Line, type PurchaseOrder, type Quotation, type Receipt, type SalesOrder, type SupplierPayment, type SupplierQuote } from '../data/types.ts'
-import { TERM_DAYS, acceptedFor, addDays, billInfo, costingCalc, docTotals, inr, invoiceInfo, orderProgress, quoteCalc, round, stockAt, today } from './calc.ts'
+import { orderReceipts, prStatus, TERM_DAYS, acceptedFor, addDays, billInfo, costingCalc, docTotals, inr, invoiceInfo, orderProgress, quoteCalc, round, stockAt, today } from './calc.ts'
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
@@ -263,6 +263,7 @@ export function cancelOrder(db: DB, id: string) {
   const so = must(byId(db.orders, id), 'Sales order')
   check(!db.dispatches.some((d) => d.salesOrderId === id && d.status !== 'Cancelled'), 'Material has already been dispatched; this order cannot be cancelled.')
   check(!db.purchaseOrders.some((p) => p.salesOrderId === id && p.status !== 'Cancelled'), 'Cancel the linked purchase orders first.')
+  check(!db.receipts.some((r) => !r.invoiceId && r.salesOrderId === id), 'A payment is recorded for this order. Reverse it first.')
   so.cancelled = true
   db.requisitions.filter((r) => r.salesOrderId === id).forEach((r) => { r.cancelled = true })
   log(db, `Sales order ${so.code} cancelled`, `/orders/${so.id}`)
@@ -286,12 +287,22 @@ export function generateRequisitions(db: DB, orderId: string, date = today()) {
     count++
   }
   check(count, 'All products on this order already have requisitions or purchase orders.')
-  log(db, `${count} purchase requisition(s) raised for ${so.code}`, `/requisitions?order=${so.code}`)
+  log(db, `Purchase list prepared for ${so.code}`, `/orders/${so.id}`)
   return count
 }
 
 export function latestRate(db: DB, productId: string, supplierId: string) {
   return db.supplierQuotes.filter((q) => q.productId === productId && q.supplierId === supplierId).sort((a, b) => b.date.localeCompare(a.date))[0]
+}
+
+/** Creates the draft purchase orders for everything a sales order still needs. The purchase list behind them is filled in here, not by the user. */
+export function orderFromSuppliers(db: DB, orderId: string, date = today()) {
+  if (orderProgress(db, must(byId(db.orders, orderId), 'Sales order')).some((p) => p.onPO < p.ordered && !db.requisitions.some((r) => r.soItemId === p.item.id && !r.cancelled))) generateRequisitions(db, orderId, date)
+  const open = db.requisitions.filter((r) => r.salesOrderId === orderId && prStatus(db, r) === 'Open')
+  for (const r of open) if (!r.supplierId) r.supplierId = db.supplierQuotes.find((q) => q.productId === r.productId)?.supplierId || ''
+  const without = open.find((r) => !r.supplierId)
+  check(!without, `Add a supplier price for ${byId(db.products, without?.productId)?.name} first.`)
+  return generatePOs(db, open.map((r) => r.id), date)
 }
 
 /** One purchase order per supplier and sales order. */
@@ -318,11 +329,11 @@ export function generatePOs(db: DB, prIds: string[], date = today()) {
     const days = Math.max(...list.map((r) => latestRate(db, r.productId, supplier.id)?.deliveryDays || 7))
     const po: PurchaseOrder = {
       id: uid(), code: nextCode(db, 'PO', date), supplierId: supplier.id, salesOrderId: list[0].salesOrderId, date, expectedDate: addDays(date, days), items,
-      freight: round(list.reduce((t, r) => { const q = latestRate(db, r.productId, supplier.id); return t + (q ? (q.freight + q.packing + q.other) * r.qty / q.qty : 0) }, 0)), paymentTerms: supplier.paymentTerms, deliveryAddress: db.settings.address, notes: '', status: 'Draft',
+      freight: round(list.reduce((t, r) => { const q = latestRate(db, r.productId, supplier.id); return t + (q ? (q.freight + q.packing + q.other) * r.qty / q.qty : 0) }, 0)), paymentTerms: supplier.paymentTerms, deliveryAddress: db.settings.address, notes: '', status: 'Issued',
     }
     db.purchaseOrders.unshift(po)
     ids.push(po.id)
-    log(db, `Purchase order ${po.code} drafted for ${supplier.company}`, `/purchase-orders/${po.id}`)
+    log(db, `Purchase order ${po.code} created for ${supplier.company}`, `/purchase-orders/${po.id}`)
   }
   return ids
 }
@@ -480,13 +491,15 @@ export function cancelInvoice(db: DB, id: string) {
 }
 
 export function receivePayment(db: DB, r: Omit<Receipt, 'id' | 'code' | 'customerId'>) {
-  const inv = must(byId(db.invoices, r.invoiceId), 'Invoice')
-  const due = invoiceInfo(db, inv).outstanding
+  const inv = r.invoiceId ? must(byId(db.invoices, r.invoiceId), 'Invoice') : undefined
+  const so = inv ? undefined : must(byId(db.orders, r.salesOrderId), 'Sales order')
+  if (so) check(so.approved && !so.cancelled, 'Approve the sales order before recording a payment.')
+  const due = inv ? invoiceInfo(db, inv).outstanding : round(docTotals(so!).grand - orderReceipts(db, so!.id).reduce((t, x) => t + x.amount, 0))
   check(r.amount > 0 && r.amount <= due, `Amount must be between ₹0.01 and the outstanding ${inr(due)}.`)
-  const rec = { ...r, id: uid(), code: nextCode(db, 'RC', r.date), customerId: inv.customerId }
+  const rec = { ...r, id: uid(), code: nextCode(db, 'RC', r.date), customerId: (inv || so!).customerId }
   db.receipts.unshift(rec)
-  if (invoiceInfo(db, inv).outstanding === 0) db.followUps.filter((f) => f.invoiceId === inv.id && f.status === 'Open').forEach((f) => { f.status = 'Done' })
-  log(db, `Payment ${rec.code} of ${inr(r.amount)} received against ${inv.code}`, `/invoices/${inv.id}`)
+  if (inv && invoiceInfo(db, inv).outstanding === 0) db.followUps.filter((f) => f.invoiceId === inv.id && f.status === 'Open').forEach((f) => { f.status = 'Done' })
+  log(db, `Payment ${rec.code} of ${inr(r.amount)} received against ${(inv || so!).code}`, inv ? `/invoices/${inv.id}` : `/orders/${so!.id}`)
   return rec.id
 }
 
@@ -494,7 +507,7 @@ export function receivePayment(db: DB, r: Omit<Receipt, 'id' | 'code' | 'custome
 export function reverseReceipt(db: DB, id: string) {
   const r = must(byId(db.receipts, id), 'Receipt')
   db.receipts.splice(db.receipts.indexOf(r), 1)
-  log(db, `Receipt ${r.code} of ${inr(r.amount)} reversed`, `/invoices/${r.invoiceId}`)
+  log(db, `Receipt ${r.code} of ${inr(r.amount)} reversed`, r.invoiceId ? `/invoices/${r.invoiceId}` : `/orders/${r.salesOrderId}`)
 }
 
 export function reverseSupplierPayment(db: DB, id: string) {
