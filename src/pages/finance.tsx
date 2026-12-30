@@ -1,7 +1,7 @@
 /** Receivables, payables, receipts, due-date tracking and expenses. */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { IndianRupee, Plus } from 'lucide-react'
+import { IndianRupee, Plus, PhoneCall, AlarmClock, CalendarClock, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import type { DB, Expense } from '../data/types'
 import * as A from '../domain/actions'
 import { addDays, billInfo, fmtDate, inr, invoiceInfo, sum, today } from '../domain/calc'
@@ -50,20 +50,22 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
   return (
     <>
       <PageHeader title={rec ? 'Customer Receivables' : 'Supplier Payables'} />
-      <div className="stats">
-        <div><span>Total outstanding</span><b>{inr(sum(open, (r) => r.outstanding))}</b></div>
-        {['Overdue', 'Due today', 'Due this week', 'Upcoming'].map((b) => <div key={b}><span>{b}</span><b className={b === 'Overdue' && total(b) ? 'bad' : ''}>{inr(total(b))}</b></div>)}
+      <div className="due-cards">
+        {([['Total outstanding', sum(open, (r) => r.outstanding), Wallet], ['Overdue', total('Overdue'), TriangleAlert], ['Due today', total('Due today'), AlarmClock],
+          ['Due this week', total('Due this week'), CalendarClock], ['Upcoming', total('Upcoming'), TrendingUp]] as const).map(([label, value, Icon]) => (
+          <div key={label}><i><Icon size={18} /></i><span>{label}</span><b>{inr(value)}</b></div>
+        ))}
       </div>
       <DataTable name={side} rows={rows} link={(r) => r.link} date={(r) => r.dueDate}
         columns={[
-          { label: rec ? 'Invoice' : 'Bill', get: (r) => r.code }, { label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }, { label: rec ? 'Invoice date' : 'Bill date', hide: true, get: (r) => r.date, type: 'date' }, { label: 'Due date', get: (r) => r.dueDate, type: 'date' },
+          { label: rec ? 'Invoice' : 'Bill', get: (r) => r.code }, { label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }, { label: rec ? 'Invoice date' : 'Bill date', hide: true, get: (r) => r.date, type: 'date' }, { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.outstanding > 0 && r.overdueDays > 0 && <span className="late">{r.overdueDays} days late</span>}</> },
           { label: 'Terms', hide: true, get: (r) => r.terms }, { label: 'Amount', get: (r) => r.total, type: 'money', total: true }, { label: rec ? 'Received' : 'Paid', get: (r) => r.paid, type: 'money', total: true },
-          { label: 'Outstanding', get: (r) => r.outstanding, type: 'money', total: true }, { label: 'Days overdue', get: (r) => r.overdueDays, type: 'number' }, { label: 'Status', get: (r) => r.status, type: 'status' },
+          { label: 'Outstanding', get: (r) => r.outstanding, type: 'money', total: true }, { label: 'Days overdue', hide: true, get: (r) => r.overdueDays, type: 'number' }, { label: 'Status', get: (r) => r.status, type: 'status' },
         ]}
         filters={[{ key: 'status', label: 'Status', get: (r) => r.status }, { key: 'due', label: 'Due', get: (r) => r.outstanding > 0 ? [dueBucket(r.dueDate), 'Open'] : 'Settled' }, { key: 'party', label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }]}
         actions={(r) => r.outstanding > 0 ? <>
-          {canEdit(rec ? 'receipts' : 'supplier-payments') && <Button small icon={<IndianRupee size={12} />} onClick={() => setPay(r.id)}>{rec ? 'Receive' : 'Pay'}</Button>}
-          {rec && canEdit('payment-followups') && <Button small onClick={() => setFollow(r.id)}>Follow up</Button>}
+          {canEdit(rec ? 'receipts' : 'supplier-payments') && <Button small className="receive" icon={<IndianRupee size={12} />} onClick={() => setPay(r.id)}>{rec ? 'Receive' : 'Pay'}</Button>}
+          {rec && canEdit('payment-followups') && <Button small className="follow" title="Follow up" aria-label="Follow up" icon={<PhoneCall size={14} />} onClick={() => setFollow(r.id)} />}
         </> : null} />
       <Card title={rec ? 'Customer-wise outstanding' : 'Supplier-wise outstanding'}><PartySummary rows={rows} /></Card>
       {pay && (rec ? <ReceiptModal invoiceId={pay} onClose={() => setPay(null)} /> : <PayModal billId={pay} onClose={() => setPay(null)} />)}
