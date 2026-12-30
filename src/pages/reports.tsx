@@ -78,6 +78,13 @@ export const REPORTS: Report[] = [
     filters: [fil('year', 'Financial year', 'year')] }) },
 ]
 
+const GROUPS: [string, string[]][] = [
+  ['Sales', ['lead-conversion', 'quotations', 'customer-sales', 'product-sales']],
+  ['Purchase', ['purchases', 'rate-comparison', 'supplier-performance']],
+  ['Operations', ['order-status', 'delivery', 'job-work']],
+  ['Finance', ['customer-outstanding', 'supplier-payables', 'profitability', 'monthly']],
+]
+
 export function Reports() {
   const { db } = useApp()
   const { key } = useParams()
@@ -87,16 +94,18 @@ export function Reports() {
     <>
       <PageHeader title="Reports" />
       <div className="report">
-        <nav className="report-list" aria-label="Reports">{REPORTS.map((r) => <Link key={r.key} to={`/reports/${r.key}`} className={r === report ? 'on' : ''}>{r.title}</Link>)}</nav>
+        <nav className="report-nav" aria-label="Reports">
+          <div className="report-groups">{GROUPS.map(([group, keys]) => <Link key={group} to={`/reports/${keys[0]}`} className={keys.includes(report.key) ? 'on' : ''}>{group}</Link>)}</div>
+          <div className="report-names">{GROUPS.find(([, keys]) => keys.includes(report.key))![1].map((k) => REPORTS.find((r) => r.key === k)!).map((r) => <Link key={r.key} to={`/reports/${r.key}`} className={r === report ? 'on' : ''}>{r.title}</Link>)}</div>
+        </nav>
         <div>
-          <div className="report-title"><h2>{report.title}</h2><p>{report.about}</p></div>
           {report.key === 'monthly' && <Card title="Last 12 months (excluding GST)">
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={monthly(db, 12)}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e9f0" /><XAxis dataKey="month" fontSize={12} /><YAxis fontSize={12} width={70} tickFormatter={inrShort} /><Tooltip formatter={(v) => inr(Number(v))} /><Legend />
                 <Bar dataKey="sales" name="Sales" fill="#1f4e9c" radius={[4, 4, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="#8fb0e0" radius={[4, 4, 0, 0]} /></BarChart>
             </ResponsiveContainer>
           </Card>}
-          <DataTable key={report.key} name={`report-${report.key}`} rows={rows} columns={columns} filters={filters} date={date ? (r) => r.date : undefined} pageSize={25} />
+          <DataTable key={report.key} heading={<div><h2>{report.title}</h2><p>{report.about}</p></div>} name={`report-${report.key}`} rows={rows} columns={columns} filters={filters} date={date ? (r) => r.date : undefined} pageSize={25} />
         </div>
       </div>
     </>
