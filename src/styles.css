@@ -588,16 +588,19 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .price-history .ask { margin: 10px 0 4px; padding: 9px 12px; border-radius: 8px; background: #fdf5e3; border: 1px solid #f2ddb0; font-size: 13px; }
 .price-history .ask.good { background: #ecf9f2; border-color: #bfe6d1; }
 .price-history small { color: var(--muted); font-size: 11.5px; }
-.dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; margin-bottom: 14px; }
-.dash-kpi { --tone: #257de0; display: flex; align-items: center; gap: 12px; padding: 15px 16px; background: #fff; border: 1px solid #e7eaf1; border-left: 4px solid var(--tone); border-radius: 14px; color: var(--text); transition: box-shadow .15s, transform .15s; }
-.dash-kpi:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--tone) 60%, transparent); }
-.dash-kpi.green { --tone: #128a55; } .dash-kpi.red { --tone: #d23b3b; } .dash-kpi.violet { --tone: #6a4ce2; }
-.dash-kpi > i { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 13%, white); color: var(--tone); }
+.dash-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.dash-kpi { --tone: #3563e9; --deep: #1f3fa8; position: relative; display: block; padding: 16px 18px; overflow: hidden; border-radius: 16px; color: #fff; background: linear-gradient(135deg, var(--tone), var(--deep)); box-shadow: 0 12px 24px -16px var(--deep); transition: transform .18s, box-shadow .18s; }
+.dash-kpi::after { content: ''; position: absolute; right: -34px; top: -44px; width: 130px; height: 130px; border-radius: 50%; background: rgb(255 255 255 / .1); }
+.dash-kpi:hover { text-decoration: none; transform: translateY(-3px); box-shadow: 0 18px 30px -16px var(--deep); }
+.dash-kpi.green { --tone: #119a67; --deep: #0a6b49; } .dash-kpi.red { --tone: #e0574f; --deep: #b3261e; } .dash-kpi.violet { --tone: #7c5ce8; --deep: #4f35b5; }
+.dash-kpi > i { position: absolute; z-index: 1; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: rgb(255 255 255 / .18); }
 .dash-kpi div { min-width: 0; }
-.dash-kpi span { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
-.dash-kpi b { display: block; font-size: 23px; line-height: 1.3; white-space: nowrap; }
-.dash-kpi small { display: block; color: var(--muted); font-size: 12px; }
-.dash-kpi.green em, .dash-kpi.red em { color: #c62828; font-style: normal; font-weight: 600; }
+.dash-kpi span { display: block; padding-right: 40px; font-size: 13px; font-weight: 600; }
+.dash-kpi b { display: block; margin: 10px 0 2px; font-size: 27px; line-height: 1.25; letter-spacing: -.02em; white-space: nowrap; }
+.dash-kpi small { display: block; color: rgb(255 255 255 / .92); font-size: 12px; }
+.dash-kpi em { font-style: normal; font-weight: 700; }
+.dash .card { border-color: #e7eaf1; border-radius: 16px; }
+.dash .card-head { border-bottom: 0; padding-bottom: 4px; }
 .dash-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; }
 .dash-flow a { --tone: #257de0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 12px; color: var(--text); text-align: center; animation: flow-in .5s calc(var(--i) * .12s) cubic-bezier(.2,.9,.3,1.3) backwards; }
 .dash-flow a:nth-child(2) { --tone: #6a4ce2; }
@@ -617,6 +620,7 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 @keyframes flow-move { to { background-position: 12px 0; } }
 @keyframes flow-ring { 0% { opacity: .7; transform: scale(1); } 30%, 100% { opacity: 0; transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .dash-flow a, .dash-flow i::after, .dash-flow a + a::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dash-kpi:hover { transform: none; } }
 .dash-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
 .dash-row.wide-left { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .dash-row > .card { margin: 0; min-width: 0; }

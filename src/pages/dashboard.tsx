@@ -63,8 +63,9 @@ export function Dashboard() {
 
   return (
     <>
+      <div className="dash">
       <PageHeader title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${user?.name.split(' ')[0]}`} subtitle={`Business overview as on ${fmtDate(t)}`}
-        actions={actions.filter(([k]) => canEdit(k)).map(([, to, label]) => <Link key={label} to={to} className="btn"><Plus size={14} />{label}</Link>)} />
+        actions={actions.filter(([k]) => canEdit(k)).map(([, to, label]) => <Link key={label} to={to} className={`btn ${to.startsWith('/quotations') ? 'primary' : ''}`}><Plus size={14} />{label}</Link>)} />
 
       <div className="dash-kpis">
         {money && <Kpi to="/invoices" tone="blue" icon={<TrendingUp size={20} />} label="Total sales" value={inrShort(sum(invoices, (i) => invoiceInfo(db, i).total))} sub={`${inrShort(thisMonth.sales)} this month`} />}
@@ -85,9 +86,10 @@ export function Dashboard() {
         {money && <Card title="Sales and purchases — last 6 months" action={can('reports') && <RLink to="/reports/monthly">Full report</RLink>}>
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={chart} barGap={2} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#e9ecf2" /><XAxis dataKey="month" fontSize={11.5} tickLine={false} /><YAxis fontSize={11} width={62} tickFormatter={inrShort} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => inr(Number(v))} cursor={{ fill: '#f1f4f9' }} /><Legend verticalAlign="top" align="right" height={26} iconType="circle" iconSize={8} itemSorter={null} />
-              <Bar dataKey="sales" name="Sales" fill="#257de0" maxBarSize={22} radius={[4, 4, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="#f47230" maxBarSize={22} radius={[4, 4, 0, 0]} />
+              <defs>{[['dash-sales', '#3b8bf0', '#1f64cc'], ['dash-buy', '#ffb27a', '#f47230']].map(([id, top, bottom]) => <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={top} /><stop offset="1" stopColor={bottom} /></linearGradient>)}</defs>
+              <CartesianGrid vertical={false} stroke="#eef1f6" /><XAxis dataKey="month" fontSize={11.5} tickLine={false} axisLine={{ stroke: '#dfe4ee' }} /><YAxis fontSize={11} width={62} tickFormatter={inrShort} axisLine={false} tickLine={false} />
+              <Tooltip formatter={(v) => inr(Number(v))} cursor={{ fill: '#f3f6fb' }} contentStyle={{ borderRadius: 10, border: '1px solid #e7eaf1', boxShadow: '0 10px 24px -12px rgb(16 24 40 / .25)', fontSize: 12.5 }} /><Legend verticalAlign="top" align="right" height={26} iconType="circle" iconSize={8} itemSorter={null} />
+              <Bar dataKey="sales" name="Sales" fill="url(#dash-sales)" color="#257de0" maxBarSize={20} radius={[6, 6, 0, 0]} /><Bar dataKey="purchases" name="Purchases" fill="url(#dash-buy)" color="#f47230" maxBarSize={20} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>}
@@ -134,6 +136,7 @@ export function Dashboard() {
             <li key={o.id}><div><RLink to={`/orders/${o.id}`}>{cname(db, o.customerId)}</RLink><small>{o.code} · {inr(docTotals(o).grand)}</small></div><div className="right"><Badge status={status} /></div></li>
           ))}</ul> : <Empty text="No orders yet." />}
         </Card>}
+      </div>
       </div>
     </>
   )
