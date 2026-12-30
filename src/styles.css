@@ -535,20 +535,25 @@ button.rank { cursor: pointer; } button.rank:hover, .rank.on { background: var(-
 .table-card .toolbar:has(.date-range) > .grow { display: block; flex: 0 0 100%; height: 0; margin-top: -8px; order: 1; }
 .table-card .toolbar > .date-range { order: 2; flex: 0 1 440px; }
 .table-card .toolbar:has(.date-range) > .btn:last-child { order: 3; }
-/* Due-date cards: shaded, rising in one after another, with a light sweep. */
-.due-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.due-cards > div { position: relative; overflow: hidden; isolation: isolate; padding: 14px 16px; border-radius: 14px; color: #fff; background: linear-gradient(135deg, var(--from), var(--to)); box-shadow: 0 8px 20px -8px var(--to); animation: card-rise .5s cubic-bezier(.2,.8,.2,1) backwards; transition: transform .2s, box-shadow .2s; --from: #4361ee; --to: #2a3a9e; }
-.due-cards > div:nth-child(2) { --from: #e5484d; --to: #9f1d35; animation-delay: .07s; }
-.due-cards > div:nth-child(3) { --from: #c27c0e; --to: #8a4b0b; animation-delay: .14s; }
-.due-cards > div:nth-child(4) { --from: #8b5cf6; --to: #5b2bbd; animation-delay: .21s; }
-.due-cards > div:nth-child(5) { --from: #0e9f7e; --to: #0b6256; animation-delay: .28s; }
-.due-cards > div:hover { transform: translateY(-4px); box-shadow: 0 16px 28px -10px var(--to); }
-.due-cards > div::before { content: ''; position: absolute; z-index: -1; right: -34px; bottom: -44px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.14); transition: transform .35s; }
-.due-cards > div:hover::before { transform: scale(1.35); }
-.due-cards > div::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.22) 50%, transparent 65%); transform: translateX(-100%); animation: card-shine 5s ease-in-out infinite; animation-delay: inherit; }
-.due-cards i { display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 10px; border-radius: 10px; background: rgba(255,255,255,.2); }
-.due-cards span { display: block; font-size: 12.5px; font-weight: 500; }
-.due-cards b { display: block; font-size: 19px; line-height: 1.35; white-space: nowrap; }
+/* Due-date cards: clean surface with a soft glow of their colour; click one to filter. */
+.due-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.due-cards > button { --tone: #4361ee; display: block; min-width: 0; padding: 14px; text-align: left; cursor: pointer; border: 1px solid #e7eaf1; border-radius: 16px;
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 17%, transparent), transparent 62%), #fff;
+  box-shadow: 0 1px 2px rgba(16,24,40,.05); animation: card-rise .45s cubic-bezier(.2,.8,.2,1) backwards; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.due-cards > button:nth-child(2) { --tone: #e5484d; animation-delay: .06s; }
+.due-cards > button:nth-child(3) { --tone: #d9820b; animation-delay: .12s; }
+.due-cards > button:nth-child(4) { --tone: #8b5cf6; animation-delay: .18s; }
+.due-cards > button:nth-child(5) { --tone: #0e9f7e; animation-delay: .24s; }
+.due-cards > button:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--tone) 45%, white); box-shadow: 0 12px 26px -12px color-mix(in srgb, var(--tone) 55%, transparent); }
+.due-cards > button.on { border-color: var(--tone); box-shadow: 0 0 0 2px var(--tone); }
+.due-cards span { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.due-cards .due-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 12px; }
+.due-cards i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: #fff; background: linear-gradient(140deg, var(--tone), color-mix(in srgb, var(--tone) 62%, #14143c)); box-shadow: 0 6px 12px -6px var(--tone); }
+.due-cards em { padding: 2px 8px; border-radius: 20px; background: color-mix(in srgb, var(--tone) 12%, white); color: color-mix(in srgb, var(--tone) 70%, #111); font-style: normal; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.due-cards b { display: block; margin: 2px 0 9px; font-size: 19px; letter-spacing: -.02em; white-space: nowrap; color: #101828; font-variant-numeric: tabular-nums; }
+.due-cards .due-bar { height: 5px; border-radius: 5px; background: #eef1f6; overflow: hidden; }
+.due-cards .due-bar span { height: 100%; border-radius: 5px; background: var(--tone); animation: bar-grow .9s .25s cubic-bezier(.2,.8,.2,1) backwards; }
+.due-cards small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
 @keyframes card-rise { from { opacity: 0; transform: translateY(14px); } }
-@keyframes card-shine { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .due-cards > div, .due-cards > div::after { animation: none; } .due-cards > div:hover { transform: none; } }
+@keyframes bar-grow { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .due-cards > button, .due-cards .due-bar span { animation: none; } .due-cards > button:hover { transform: none; } }

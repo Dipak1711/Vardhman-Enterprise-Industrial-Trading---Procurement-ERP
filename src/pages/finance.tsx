@@ -46,17 +46,30 @@ function Ledger({ side }: { side: 'receivable' | 'payable' }) {
   const rec = side === 'receivable'
   const rows = (rec ? receivables(db) : payables(db)).sort((a, b) => Number(!a.outstanding) - Number(!b.outstanding) || a.dueDate.localeCompare(b.dueDate))
   const open = rows.filter((r) => r.outstanding > 0)
-  const total = (b: string) => sum(open.filter((r) => dueBucket(r.dueDate) === b), (r) => r.outstanding)
   return (
     <>
       <PageHeader title={rec ? 'Customer Receivables' : 'Supplier Payables'} />
-      <div className="due-cards">
-        {([['Total outstanding', sum(open, (r) => r.outstanding), Wallet], ['Overdue', total('Overdue'), TriangleAlert], ['Due today', total('Due today'), AlarmClock],
-          ['Due this week', total('Due this week'), CalendarClock], ['Upcoming', total('Upcoming'), TrendingUp]] as const).map(([label, value, Icon]) => (
-          <div key={label}><i><Icon size={18} /></i><span>{label}</span><b>{inr(value)}</b></div>
-        ))}
-      </div>
       <DataTable name={side} rows={rows} link={(r) => r.link} date={(r) => r.dueDate}
+        summary={({ selected, select }) => (
+          <div className="due-cards">
+            {([['Total outstanding', 'Open', Wallet], ['Overdue', 'Overdue', TriangleAlert], ['Due today', 'Due today', AlarmClock],
+              ['Due this week', 'Due this week', CalendarClock], ['Upcoming', 'Upcoming', TrendingUp]] as const).map(([label, key, Icon]) => {
+              const mine = key === 'Open' ? open : open.filter((r) => dueBucket(r.dueDate) === key)
+              const value = sum(mine, (r) => r.outstanding)
+              const share = value * 100 / (sum(open, (r) => r.outstanding) || 1)
+              const on = selected.due === key
+              return (
+                <button key={label} type="button" className={on ? 'on' : ''} aria-pressed={on} title="Click to filter the table" onClick={() => select('due', on ? '' : key)}>
+                  <span className="due-top"><i><Icon size={17} /></i><em>{mine.length} {rec ? 'invoice' : 'bill'}{mine.length === 1 ? '' : 's'}</em></span>
+                  <span>{label}</span>
+                  <b>{inr(value)}</b>
+                  <span className="due-bar"><span style={{ width: `${share}%` }} /></span>
+                  <small>{Math.round(share)}% of outstanding</small>
+                </button>
+              )
+            })}
+          </div>
+        )}
         columns={[
           { label: rec ? 'Invoice' : 'Bill', get: (r) => r.code }, { label: rec ? 'Customer' : 'Supplier', get: (r) => r.party }, { label: rec ? 'Invoice date' : 'Bill date', hide: true, get: (r) => r.date, type: 'date' }, { label: 'Due date', get: (r) => r.dueDate, type: 'date', render: (r) => <>{fmtDate(r.dueDate)}{r.outstanding > 0 && r.overdueDays > 0 && <span className="late">{r.overdueDays} days late</span>}</> },
           { label: 'Terms', hide: true, get: (r) => r.terms }, { label: 'Amount', get: (r) => r.total, type: 'money', total: true }, { label: rec ? 'Received' : 'Paid', get: (r) => r.paid, type: 'money', total: true },
