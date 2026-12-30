@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useContext, createContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, ChevronDown, X } from 'lucide-react'
 import { useApp } from '../app/store'
@@ -27,10 +27,15 @@ export function Card({ title, action, children, flush, className = '' }: { title
   )
 }
 
+/** The icon of the current menu item, shown beside the page title. */
+export const PageIcon = createContext<ReactNode>(null)
+
 export function PageHeader({ title, subtitle, actions, status }: { title: string; subtitle?: ReactNode; actions?: ReactNode; status?: string }) {
+  const icon = useContext(PageIcon)
   return (
     <div className="page-head">
-      <div>
+      {icon && <i className="page-icon">{icon}</i>}
+      <div className="page-title">
         <h1>{title} {status && <Badge status={status} />}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>

@@ -460,3 +460,15 @@ input.qty { max-width: 110px; }
 @media (max-width: 820px) { .lists { grid-template-columns: 1fr; } }
 .view-only :is(.page-head .actions, .row-actions, .card-head, .next-step .actions) > :is(.btn, a):not(.doc-btn, .icon-btn), .view-only .sticky-actions { display: none; }
 .view-only .row-actions > .icon-btn:not([title="View details"]) { display: none; }
+
+/* Colour: page titles and row actions */
+.page-title { flex: 1; min-width: 0; align-self: center; }
+.page-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--side-soft); color: var(--side); }
+.page-icon svg { width: 22px; height: 22px; }
+.icon-btn[title="View details"] { color: #2563eb; background: #e8f0fe; }
+.icon-btn[title="Edit"], .icon-btn[title="Update"] { color: #b45309; background: #fdf1e0; }
+.icon-btn[title="Delete"] { color: #c62828; background: #fdeaea; }
+.icon-btn[title="Mark done"] { color: #0f8a5f; background: #e6f5ee; }
+.icon-btn[title="Reuse as starting point"] { color: #7c3aed; background: #f1eafd; }
+.row-actions > .icon-btn:hover { filter: brightness(.94); }
+@media print { .page-icon { display: none; } }
