@@ -31,7 +31,7 @@ function withDefaults(db: DB, v: Values): Values {
 }
 
 /** What each supplier last quoted for the chosen product, to bargain with while entering a new price. */
-function PriceHistory({ v }: { v: Values }) {
+function PriceHistory({ v, onPick }: { v: Values; onPick: (supplierId: string) => void }) {
   const { db } = useApp()
   if (!v.productId) return null
   const past = offersFor({ ...db, supplierQuotes: db.supplierQuotes.filter((q) => q.id !== v.id) }, v.productId)
@@ -44,16 +44,19 @@ function PriceHistory({ v }: { v: Values }) {
   return (
     <div className="price-history">
       <h4>Last price from each supplier</h4>
+      <small className="pick-hint">Click a supplier to fill the Supplier field.</small>
       <table>
         <thead><tr><th>Supplier</th><th>Quoted on</th><th className="num">Price per unit</th><th className="num">Compare</th></tr></thead>
-        <tbody>{past.map(({ q, each }, i) => (
-          <tr key={q.id} className={q.supplierId === v.supplierId ? 'on' : ''}>
-            <td>{sname(db, q.supplierId)}{q.supplierId === v.supplierId && <em className="badge blue">Selected</em>}</td>
+        <tbody>{past.map(({ q, each }, i) => {
+          // An inactive supplier is not in the Supplier list, so it cannot be picked.
+          const active = A.byId(db.suppliers, q.supplierId)?.status === 'Active'
+          return <tr key={q.id} className={`${q.supplierId === v.supplierId ? 'on' : ''} ${active ? 'pick' : ''}`} onClick={active ? () => onPick(q.supplierId) : undefined}>
+            <td>{active ? <button type="button" className="name">{sname(db, q.supplierId)}</button> : sname(db, q.supplierId)}{q.supplierId === v.supplierId && <em className="badge blue">Selected</em>}</td>
             <td>{fmtDate(q.date)}</td>
             <td className="num"><b>{inr(each)}</b></td>
             <td className="num">{i === 0 ? <em className="badge green">Lowest</em> : <span className="more">{inr(each - best.each)} more</span>}</td>
           </tr>
-        ))}</tbody>
+        })}</tbody>
       </table>
       {now > 0 && (more > 0.005
         ? <p className="ask">Price entered now is <b>{inr(now)}</b>. {sname(db, best.q.supplierId)} gave <b>{inr(best.each)}</b> on {fmtDate(best.q.date)}. Ask for this price and save <b>{inr(more * (n('qty') || 1))}</b> on {n('qty') || 1} unit{(n('qty') || 1) === 1 ? '' : 's'}.</p>
@@ -65,12 +68,14 @@ function PriceHistory({ v }: { v: Values }) {
 
 export function SupplierQuoteModal({ initial, onClose }: { initial: Values; onClose: () => void }) {
   const { db, run } = useApp()
+  // Used by the Supplier field and by clicking a supplier in the price table.
+  const fromSupplier = (x: string, v: Values): Values => { const s = A.byId(db.suppliers, x); return s ? { paymentTerms: s.paymentTerms, ...(!v.id && !v.copiedFromId && v.productId ? startingRate(db, { ...v, supplierId: x }) : {}) } : {} }
   const fields: Field[] = [
-    { key: 'supplierId', label: 'Supplier', type: 'search', required: true, options: supplierOptions(db), section: 'Quotation', fill: (x, v) => { const s = A.byId(db.suppliers, x); return s ? { paymentTerms: s.paymentTerms, ...(!v.id && !v.copiedFromId && v.productId ? startingRate(db, { ...v, supplierId: x }) : {}) } : {} } },
+    { key: 'supplierId', label: 'Supplier', type: 'search', required: true, options: supplierOptions(db), section: 'Quotation', fill: fromSupplier },
     { key: 'ref', label: 'Supplier quotation reference', section: 'Quotation' },
     { key: 'date', label: 'Quotation date', type: 'date', required: true, section: 'Quotation' },
     { key: 'validUntil', label: 'Valid until', type: 'date', required: true, section: 'Quotation' },
-    { key: 'productId', label: 'Product', type: 'search', required: true, section: 'Product', span: true, options: productOptions(db), below: (v) => <PriceHistory v={v} />, fill: (x, v) => ({ gstRate: String(A.byId(db.products, x)!.gstRate), ...(!v.id && !v.copiedFromId ? startingRate(db, { ...v, productId: x }) : {}) }) },
+    { key: 'productId', label: 'Product', type: 'search', required: true, section: 'Product', span: true, options: productOptions(db), below: (v, set) => <PriceHistory v={v} onPick={(id) => set({ supplierId: id, ...fromSupplier(id, v) })} />, fill: (x, v) => ({ gstRate: String(A.byId(db.products, x)!.gstRate), ...(!v.id && !v.copiedFromId ? startingRate(db, { ...v, productId: x }) : {}) }) },
     { key: 'qty', label: 'Quantity', type: 'number', required: true, section: 'Price' },
     { key: 'unitRate', label: 'Unit rate (₹)', type: 'number', required: true, section: 'Price', fill: () => ({ rateFrom: '' }) },
     { key: 'discountPct', label: 'Discount (%)', type: 'number', section: 'Price' },

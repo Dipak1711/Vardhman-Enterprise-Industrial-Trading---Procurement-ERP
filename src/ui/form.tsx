@@ -20,7 +20,7 @@ export interface Field {
   placeholder?: string | ((v: Values) => string)
   show?: (v: Values) => boolean
   /** Full-width help shown under this field. */
-  below?: (v: Values) => ReactNode
+  below?: (v: Values, set: (patch: Values) => void) => ReactNode
   /** Extra values to set when this field changes (auto-fill). */
   fill?: (value: any, v: Values) => Values
 }
@@ -114,7 +114,7 @@ export function FormFields({ fields, values, errors, set }: { fields: Field[]; v
                   {input}
                   {errors[f.key] ? <em>{errors[f.key]}</em> : f.hint && <small>{f.hint}</small>}
                 </div>
-                {f.below && <div className="field span">{f.below(values)}</div>}
+                {f.below && <div className="field span">{f.below(values, set)}</div>}
                 </Fragment>
               )
             })}
